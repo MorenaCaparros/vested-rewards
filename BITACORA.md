@@ -9,12 +9,15 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 - Claves: `frontend/.env.local` (Demeter), fuera de git.
 - Devnet: Docker Desktop abierto y `just test-integration`.
 - Plan y extras: https://claude.ai/artifact/7f74g8o1gHQyeutZq3BNDs (privado).
-- **Siguiente paso:** probar la herencia en preprod.
+- **Siguiente paso:** README con las direcciones de preprod.
 
 ## Pendiente
 
 - [x] Probar la campaña en preprod con una wallet real (Eternl).
-- [ ] Probar en preprod la herencia, cuentas separadas por rol y *recuperar*.
+- [x] Probar en preprod la herencia y *recuperar*.
+- [ ] Probar en preprod con cuentas separadas por rol.
+- [ ] Test de integración de *recuperar* en devnet.
+- [ ] Revisar el límite de pedidos de Demeter antes de la demo.
 - [ ] Correr `just build` y `just test` desde un clon limpio.
 - [ ] Direcciones de scripts y policy IDs de preprod en el README.
 - [ ] README: integrantes, descripción y cómo correrlo.
@@ -23,6 +26,13 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 - [ ] Formulario final con URL del repo y SHA: **domingo 13/12, 15:00 ART** (18:00 UTC). El pitch en PDF admite hasta el 15/12, 15:00 ART, si no nos llaman a presentar.
 
 ## 10/12/2026
+
+### Todas las acciones probadas en preprod
+Herencia: el check-in volvió a cerrar el portón
+(`d2d554d8815b66929d294ac64e0d62eee19b28c3445924b43df6729119a2fcb6`).
+Campaña: el financiador recuperó lo no cobrado, 5,93 ADA
+(`593b77ee0edf33f79cb4906dfc7f1930bc3c49fed3c395a0524c21ad45f34f06`).
+Se probó con una sola cuenta haciendo todos los roles.
 
 ### Herencia en preprod y límite de pedidos de Demeter
 Crear, esperar el plazo (portón cerrado y después abierto) y cobrar funcionaron.
