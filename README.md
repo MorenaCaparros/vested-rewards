@@ -93,6 +93,10 @@ does not allow direct calls from a browser. The preprod runs below used Koios.
 The **Probar sin wallet** tab simulates both uses with a time slider, with no
 wallet or provider key. It does not touch the chain.
 
+A built app (`just -f frontend/Justfile build`, then `npx vite preview` in
+`frontend/`) can be installed as a PWA. It only stores its own files: nothing about
+the chain is ever answered from a cache.
+
 The app has no server. A deal travels as an invite link, which carries public data
 only, and is remembered in the browser.
 

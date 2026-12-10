@@ -1,0 +1,60 @@
+# Vested Rewards
+
+**Plata que se libera con el tiempo, y solo mientras se cumpla una condición.**
+
+## El problema
+
+- Los programas que pagan recompensas, becas o grants por adelantado pierden la plata
+  con quienes nunca cumplen. Si pagan al final, el riesgo queda todo del lado de
+  quien participa.
+- Quien guarda sus criptomonedas por su cuenta le deja a su familia dos malas
+  opciones: compartir las claves hoy, o arriesgarse a que los fondos se pierdan.
+
+## La solución
+
+Los fondos se bloquean en un vesting de la contracts-library de Cardano, detrás de un
+**portón**. El portón deja cobrar solo mientras se cumpla una regla registrada en la
+cadena.
+
+| | Recompensas por hitos | Herencia |
+|---|---|---|
+| Regla | Un verificador atestiguó suficientes hitos | El titular dejó de dar señales de vida |
+| Qué queda protegido | Lo no ganado vuelve a quien financió | Un check-in del titular vuelve a cerrar el portón |
+
+Nadie guarda los fondos por los usuarios, y la app no tiene servidor.
+
+## Quién lo usaría y quién paga
+
+| Cliente | Para qué | Ingreso |
+|---|---|---|
+| DAOs, aceleradoras y programas de grants | Grants y bounties pagados por hito | Costo de alta por campaña, o un porcentaje de lo distribuido |
+| Programas de formación y becas | Pagar a medida que se avanza | Suscripción por programa |
+| Personas que guardan sus propios fondos | Herencia con check-ins | Cuota anual por plan activo |
+
+El primer mercado son las campañas: quien compra es una organización que hoy ya pierde
+plata en trabajo que no se termina. La herencia viene después, porque necesita ganarse
+más confianza.
+
+## Qué funciona hoy (preprod)
+
+- Hitos con nombre y, si se quiere, varios verificadores que firman juntos (probado en devnet).
+- Los dos usos, de punta a punta y con una wallet real: bloquear, atestiguar, cobrar,
+  hacer check-in y recuperar.
+- Tests de los validadores y tests de punta a punta en una devnet local.
+- Una revisión atacando contratos, transacciones y app, con sus arreglos.
+
+## Límites, dichos de frente
+
+- Se confía en el verificador: lo elige quien financia y la app muestra quién es.
+- La herencia se libera desde el día en que se bloquea, no desde que el titular falta.
+- No hay auditoría externa, y la contracts-library es una versión preliminar.
+
+## Lo que sigue
+
+1. Desbloqueo parcial por hito.
+2. Evidencia adjunta a cada hito y recordatorios antes de que venza un check-in.
+3. Auditoría externa antes de ir a mainnet.
+
+## Equipo
+
+Morena Caparrós.

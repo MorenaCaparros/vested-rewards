@@ -426,6 +426,17 @@ export class VestedRewards {
       (await this.builder.readPayer(this.wallet)).utxos.map((u) => ref(u.txHash, u.outputIndex)),
     );
     const condition = ref(conditionUtxo.input.txHash, conditionUtxo.input.outputIndex);
+    // A wallet may leave its collateral out of the UTxOs it lists, so what is
+    // spent is also checked against every key it has an address for.
+    const addresses = this.wallet as unknown as {
+      getChangeAddress(): Promise<string>;
+      getUsedAddresses(): Promise<string[]>;
+    };
+    const myKeys = new Set(
+      [await addresses.getChangeAddress(), ...(await addresses.getUsedAddresses())].map(
+        (address) => deserializeAddress(address).pubKeyHash,
+      ),
+    );
     let spendsCondition = false;
     for (const input of [...body.inputs, ...(body.collateral ?? [])]) {
       const id = ref(input.transaction_id, input.index);
@@ -435,9 +446,9 @@ export class VestedRewards {
         continue;
       }
       const utxo = (await this.provider.fetchUTxOs(input.transaction_id, input.index))[0];
-      if (!utxo || !deserializeAddress(utxo.output.address).pubKeyHash) {
-        refuse("it spends another contract's funds");
-      }
+      const owner = utxo && deserializeAddress(utxo.output.address).pubKeyHash;
+      if (!owner) refuse("it spends another contract's funds");
+      else if (myKeys.has(owner)) refuse("it spends funds from your wallet");
     }
     if (!spendsCondition) refuse("it is not for the current state of this deal");
     // A transaction read from CBOR has no payer: say which wallet signs.

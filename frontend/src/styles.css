@@ -198,3 +198,6 @@ input[aria-invalid] { border-color: var(--bad); }
 .busy::before { display: none; }
 .busy .hourglass { width: 32px; height: 32px; flex: none; }
 @keyframes turn { 0%, 35% { transform: rotate(0); } 65%, 100% { transform: rotate(180deg); } }
+@media (max-width: 640px) {
+  nav { display: grid; grid-template-columns: 1fr 1fr; }
+}
