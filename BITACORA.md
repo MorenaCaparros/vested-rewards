@@ -2,6 +2,15 @@
 
 Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta.
 
+## Cómo retomar
+
+- Carpeta local: `~/vested-rewards`. Abrí ahí la terminal o Claude Code (`cd ~/vested-rewards && claude`).
+- App: `just frontend` y abrir http://localhost:5173 en el Chrome que tiene Eternl en preprod.
+- Claves: `frontend/.env.local` (Demeter), fuera de git.
+- Devnet: Docker Desktop abierto y `just test-integration`.
+- Plan y extras: https://claude.ai/artifact/7f74g8o1gHQyeutZq3BNDs (privado).
+- **Siguiente paso:** probar la herencia en preprod.
+
 ## Pendiente
 
 - [x] Probar la campaña en preprod con una wallet real (Eternl).
