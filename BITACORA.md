@@ -1,0 +1,52 @@
+# Bitácora
+
+Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta.
+
+## Pendiente
+
+- [ ] Probar la app en preprod con una wallet real (Eternl).
+- [ ] Direcciones de scripts y policy IDs de preprod en el README.
+- [ ] README: integrantes, descripción y cómo correrlo.
+- [ ] Pitch en PDF (rentabilidad).
+- [ ] Decidir qué hacer con el ejemplo *gift card* de la plantilla.
+- [ ] Formulario final con URL del repo y SHA: **sábado 13/12, 15:00 ART**.
+
+## 10/12/2026
+
+### Documentación para agentes
+`AGENTS.md` reescrito para este proyecto, `CLAUDE.md`, `SUBAGENTES.md` y esta bitácora.
+
+### Preparación de la prueba en preprod
+Wallet de pruebas en preprod con fondos del faucet. Falta cargar la clave del
+proveedor en `frontend/.env.local` y hacer el primer recorrido.
+
+### Tests de devnet con Docker (`3454e30`)
+`yaci-devkit` por npm no soporta Mac Intel: el script ahora usa la distribución
+Docker y apaga la devnet al terminar. Los dos archivos de integración fallaban al
+pedirle fondos al faucet a la vez; ahora corren en serie.
+**Verificado:** `just test-integration`, 12/12.
+
+### Frontend (`b3720e4`)
+React + Vite con dos plantillas, lista de acuerdos por rol y links de invitación.
+**Verificado:** 7 tests, build y carga en Chrome; los hashes derivados en el navegador
+coinciden con los de Node. **Sin probar:** firma con una wallet real.
+
+### Off-chain del portón (`530e064`)
+`VestedRewards`: crear condición, registrar el portón, bloquear, actualizar, cobrar
+y recuperar.
+**Verificado en devnet** con el vesting de la librería: campaña (rechaza sin hito,
+paga con hito, rechaza a un extraño) y herencia (rechaza dentro del plazo, paga
+después, se cierra con un nuevo check-in). *Recuperar* no tiene test de integración.
+
+### Validadores (`7750690`)
+Portón (withdraw-0), UTxO de condición y NFT de un solo uso, con spec.
+**Verificado:** 41 tests propios.
+
+### Base del proyecto (`a6ac161`)
+Generado con `cardano-init` (Aiken, MeshJS, Yaci, `contracts-library` beta).
+
+### Decisiones
+- Una sola app con dos plantillas sobre el mismo motor, en vez de dos productos.
+- La campaña se construyó primero; la herencia reutiliza las mismas funciones.
+- Sin servidor: los parámetros del acuerdo viajan en el link.
+- Combinar las dos reglas en un mismo vesting quedó como extensión futura.
