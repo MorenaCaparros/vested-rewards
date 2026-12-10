@@ -149,3 +149,8 @@ a { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+.icon { flex: none; vertical-align: -.2em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.icon.tinted { stroke: url(#icon-g); }
+.tile { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; margin-bottom: 12px; background: var(--soft); border: 1px solid var(--line); }
+.road span .icon { stroke-width: 2.4; }

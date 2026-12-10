@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Celebration } from "./Celebration";
 import { DealTerms } from "./DealTerms";
 import { Gate } from "./Gate";
+import { Icon } from "./Icon";
 import { Milestones } from "./Milestones";
 import { explorerUrl, probe, refreshFromChain, send, type Session } from "./lib/chain";
 import {
@@ -196,7 +197,8 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
         <div>
           <h2>{deal.title}</h2>
           <p className="muted">
-            {deal.template === "campaign" ? "🎯 Recompensas por hitos" : "🕯️ Herencia"}
+            <Icon name={deal.template === "campaign" ? "target" : "candle"} />{" "}
+            {deal.template === "campaign" ? "Recompensas por hitos" : "Herencia"}
           </p>
         </div>
         <div className="row">

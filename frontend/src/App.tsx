@@ -5,6 +5,7 @@ import { CreateForm } from "./CreateForm";
 import { DealCard } from "./DealCard";
 import { DealTerms } from "./DealTerms";
 import { Demo } from "./Demo";
+import { Icon, IconGradient } from "./Icon";
 import { Landing } from "./Landing";
 import { Logo } from "./Logo";
 import { connect, createProvider, NETWORK, type Session } from "./lib/chain";
@@ -84,6 +85,7 @@ export function App() {
 
   return (
     <main>
+      <IconGradient />
       <header>
         <div className="brand">
           <Logo /> Vested Rewards
@@ -93,7 +95,7 @@ export function App() {
           {session ? (
             <button className="pill" title="Copiar mi dirección"
               onClick={() => navigator.clipboard.writeText(session.address)}>
-              {session.walletName} · {session.address.slice(0, 14)}…{session.address.slice(-4)} ⧉
+              {session.walletName} · {session.address.slice(0, 14)}…{session.address.slice(-4)} <Icon name="copy" size={14} plain />
             </button>
           ) : (
             provider && wallets.map((w) => (

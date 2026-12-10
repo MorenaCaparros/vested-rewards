@@ -1,4 +1,5 @@
 import { Gate } from "./Gate";
+import { Icon } from "./Icon";
 import { useEffect, useState } from "react";
 
 type Props = {
@@ -47,12 +48,12 @@ export function Landing({ wallets, onConnect, onDemo }: Props) {
 
       <div className="uses">
         <article className="card campaign">
-          <span className="emoji" aria-hidden="true">🎯</span>
+          <div className="tile"><Icon name="target" size={30} /></div>
           <h2>Recompensas por hitos</h2>
           <p>Quien participa avanza por un camino y cobra al cumplir. Lo no ganado vuelve a quien financió.</p>
         </article>
         <article className="card inheritance">
-          <span className="emoji" aria-hidden="true">🕯️</span>
+          <div className="tile"><Icon name="candle" size={30} /></div>
           <h2>Herencia con señales de vida</h2>
           <p>Mientras des señales, nada se mueve. Si faltás, tu heredero puede cobrar sin pedirle permiso a nadie.</p>
         </article>
