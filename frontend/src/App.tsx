@@ -26,12 +26,15 @@ export function App() {
   const [tab, setTab] = useState<"deals" | "create">("deals");
 
   useEffect(() => {
-    // Wallet extensions inject themselves shortly after the page loads.
-    const timer = setTimeout(
-      () => setWallets(BrowserWallet.getInstalledWallets().map((w) => ({ id: w.id, name: w.name }))),
-      500,
-    );
-    return () => clearTimeout(timer);
+    // Wallet extensions inject themselves some time after the page loads, and
+    // some take a few seconds: keep looking for a while.
+    let tries = 0;
+    const timer = setInterval(() => {
+      const found = BrowserWallet.getInstalledWallets().map((w) => ({ id: w.id, name: w.name }));
+      setWallets(found);
+      if (++tries >= 20) clearInterval(timer);
+    }, 500);
+    return () => clearInterval(timer);
   }, []);
 
   useEffect(() => {
