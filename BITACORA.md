@@ -29,6 +29,12 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 
 ## 10/12/2026
 
+### PWA y demo publicada
+App instalable, recordatorios al calendario, hoja para el heredero y pitch en PDF.
+Demo en https://morenacaparros.github.io/vested-rewards/ (rama `gh-pages`, compilada desde un
+clon limpio, sin clave). Para actualizarla: compilar con `--base=/vested-rewards/` y subir
+`dist` a `gh-pages`.
+
 ### Hitos con nombre, varios verificadores y usabilidad
 Rediseño con íconos propios. Cada hito tiene nombre y criterio (viajan en el link; el contrato
 solo cuenta). Validador nuevo `committee` (m de n, un hito por vez), opcional: no cambió ninguna

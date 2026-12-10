@@ -71,6 +71,12 @@ stateDiagram-v2
     }
 ```
 
+## Try it online
+
+<https://morenacaparros.github.io/vested-rewards/> simulates both uses in the
+browser. It is built without a provider key and does not touch the chain; to use
+preprod, run the app as below.
+
 ## Run the app (preprod)
 
 Requirements: [`just`](https://just.systems), [Aiken](https://aiken-lang.org) 1.1.24,
