@@ -29,6 +29,12 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 
 ## 10/12/2026
 
+### Preprod con el portón corregido
+Repetido todo con Koios y una sola cuenta: campaña (crear, bloquear, atestiguar, cobrar,
+recuperar) y herencia (crear, bloquear, cobro tras el silencio, check-in que cierra el
+portón). Las transacciones están en el README; reemplazan a las del portón anterior.
+Devnet completa: 18/18.
+
 ### Revisión de seguridad
 **Grave, corregido:** el portón aceptaba el NFT de la condición en cualquier dirección, así
 que quien lo creaba podía guardarlo en su wallet y escribir cualquier dato. Ahora el portón
@@ -38,7 +44,7 @@ datum completo.
 **Anotado como límite:** condición inicial sin validar; un check-in se puede adelantar hasta
 donde la red acepta fechar. No se auditó `contracts-library`.
 **Verificado:** 50 checks de Aiken (los 2 nuevos fallan sin el arreglo) e integración en devnet.
-**Falta:** repetir las pruebas en preprod y actualizar el README.
+**Hecho después:** pruebas en preprod repetidas y README actualizado.
 
 ### Clon limpio y Koios de punta a punta
 Desde un clon nuevo de GitHub (`1e390fe`), `just build` y `just test` pasaron: 48 checks

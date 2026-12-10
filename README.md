@@ -56,8 +56,7 @@ no new accounts).
 
 If the provider rate-limits, add `VITE_DATA_PROVIDER=koios` to switch to Koios,
 which needs no token. Its requests go through the app's own server, because Koios
-does not allow direct calls from a browser. The preprod runs below used Demeter,
-except the heir's last claim, signed and submitted through Koios.
+does not allow direct calls from a browser. The preprod runs below used Koios.
 
 The app has no server. A deal travels as an invite link, which carries public data
 only, and is remembered in the browser.
@@ -86,34 +85,36 @@ The vesting script is shared by every deal (contracts-library):
 
 | | |
 |---|---|
-| Condition NFT policy ID | `95283948ab4a370be7551abdecf81c96730a7217ff65c05cfc564558` |
+| Condition NFT policy ID | `3d891b164291af84f54ffa22d0c5e11ae1596e78e8dbd02d744143f8` |
 | Condition NFT asset name | `milestones` |
-| Condition script address | `addr_test1wq4zsqu9649q3x7j7vhn6uf5qpgn2lak25dkmcwzkxge0xglndz80` |
-| Gate script hash | `e17e918b71b098ca602e97ff5cadbf5b7e1c2707d675d92296b14b75` |
-| Gate reward address | `stake_test17rshayvtwxcf3jnq96tl7h9dhadhu8p8qlt8tkfzj6c5kag8n64h5` |
+| Condition script address | `addr_test1wp8gg9gezjuqprk9dwwwqshs6tslaknqf7tp7hawvma7sucmu3azq` |
+| Gate script hash | `f09d0ba4d4906a6dd0f80da5d6c6fb2f87bfaefc9d59e6bb4aa29d9a` |
+| Gate reward address | `stake_test17rcf6zay6jgx5mwslqx6t4kxlvhc00awljw4ne4mf23fmxsxjuelk` |
 
 | Step | Transaction |
 |---|---|
-| Create condition | [`231692bf…`](https://preprod.cardanoscan.io/transaction/231692bfc73980cb2d7df7156509adf27c51098bf703289f17b9e42bf53d444d) |
-| Lock 20 ADA | [`32d58426…`](https://preprod.cardanoscan.io/transaction/32d58426a1ec86505e897832b8a41c51bbec21ae43fd5c5b17b4144fb1ce15d0) |
-| Recover the unclaimed remainder | [`593b77ee…`](https://preprod.cardanoscan.io/transaction/593b77ee0edf33f79cb4906dfc7f1930bc3c49fed3c395a0524c21ad45f34f06) |
+| Create condition | [`ccbceafb…`](https://preprod.cardanoscan.io/transaction/ccbceafbd6dd45043a0dc37fa125755a77b465eb9e4cbadcd6ca4ce5ba838633) |
+| Lock 20 ADA | [`9a1253fc…`](https://preprod.cardanoscan.io/transaction/9a1253fc4718d128ea74fbdedc1fe252db1aeb84c074c3c792ac0866eabe0e08) |
+| Verifier attests the milestone | [`29a84be4…`](https://preprod.cardanoscan.io/transaction/29a84be478c42b03a313aa9c8606c53a98cc9baebe1adaf0803726c068f4dc6f) |
+| Participant claims | [`b893015f…`](https://preprod.cardanoscan.io/transaction/b893015f88538dd39aadcc530506bc1ff776d33498b4656e7fefdee50b0f06ac) |
+| Recover the unclaimed remainder | [`503496b1…`](https://preprod.cardanoscan.io/transaction/503496b19d05e204e83e12dafc77b818347586749fc8720ae4ecba6f5ccc6ffc) |
 
 ### Inheritance (3 minutes of silence)
 
 | | |
 |---|---|
-| Condition NFT policy ID | `8ea9be88317f2cc1f2524b7513d290ada9e1cfc5da955e1228404937` |
+| Condition NFT policy ID | `28216db433eede19f13646571ca856b8cc2a9c11956287ee77e0bfcc` |
 | Condition NFT asset name | `checkin` |
-| Condition script address | `addr_test1wrwzft3gnnk7rgnumxwtghyv3te2ngvseyh284z6gcntnkq6yuf37` |
-| Gate script hash | `5248b1326ee0fb2a7960e4ab79b2cfae9b2a621a7ffa998a3b84231c` |
-| Gate reward address | `stake_test17pfy3vfjdms0k2nevrj2k7dje7hfk2nzrfll4xv28wzzx8qzt2ny3` |
+| Condition script address | `addr_test1wq63hrapssfrhpxduswxujvyvgtsqu8v0uq7hhs3phrf3cgkmrjy3` |
+| Gate script hash | `c5fa509e1bd7392df9f8d8c65c8c45128cf95bb54152dc73ef8dd101` |
+| Gate reward address | `stake_test17rzl55y7r0tnjt0elrvvvhyvg5fge72mk4q49hrna7xazqg0354v4` |
 
 | Step | Transaction |
 |---|---|
-| Lock 20 ADA | [`a65b063b…`](https://preprod.cardanoscan.io/transaction/a65b063b45724513a5707e433d021dac0a5cec9dd6e7400b0344a9c2c7c533a3) |
-| Heir claims after the grace period | [`8a03e361…`](https://preprod.cardanoscan.io/transaction/8a03e36198f45ade6767fac727a3858ca61d61089bd0c39b70847f2d7ea80747) |
-| Owner checks in, closing the gate | [`d2d554d8…`](https://preprod.cardanoscan.io/transaction/d2d554d8815b66929d294ac64e0d62eee19b28c3445924b43df6729119a2fcb6) |
-| Heir claims the rest (via Koios) | [`ec895012…`](https://preprod.cardanoscan.io/transaction/ec895012c4512bed25cc0b78826c367253f98a5483b28371c3ea399907aea849) |
+| Create condition | [`ad89843e…`](https://preprod.cardanoscan.io/transaction/ad89843eedc53c8ca99a8cf371a66fbf53de5809c357d5d4167a645fa0ec99c7) |
+| Lock 20 ADA | [`fa36224b…`](https://preprod.cardanoscan.io/transaction/fa36224bdca10fc68e8485eff51d63970489c7c3817f7fdae0d43d8779c720e3) |
+| Heir claims after the grace period | [`9b17201d…`](https://preprod.cardanoscan.io/transaction/9b17201dfc5cc343780f53be9a258c597fb42d6320fb317047470dd06eccd24c) |
+| Owner checks in, closing the gate | [`606dd9ef…`](https://preprod.cardanoscan.io/transaction/606dd9ef1331144854386e12c3206aa7a7869cb56f184d7a6d8c0ee080b91ba3) |
 
 In these runs a single wallet account played every role.
 
