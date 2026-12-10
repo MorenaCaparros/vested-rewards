@@ -34,7 +34,7 @@ to unfinished work. Inheritance is the second, and needs more trust to be earned
 
 ## What works today (preprod)
 
-- Named milestones and, optionally, several verifiers who sign together (tested on a devnet).
+- Named milestones and, optionally, several verifiers who sign together (tested on preprod).
 - Both uses, end to end, with a real wallet: lock, attest, claim, check in, recover.
 - Validator tests, and end-to-end tests on a local devnet.
 - An adversarial review of contracts, transactions and app, with its fixes.
@@ -48,7 +48,7 @@ to unfinished work. Inheritance is the second, and needs more trust to be earned
 ## Next
 
 1. Partial unlock per milestone.
-2. Evidence attached to each milestone, and reminders before a check-in expires.
+2. Evidence attached to each milestone, and automatic notices before a check-in expires.
 3. External audit before mainnet.
 
 ## Team

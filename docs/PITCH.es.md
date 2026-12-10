@@ -37,7 +37,7 @@ más confianza.
 
 ## Qué funciona hoy (preprod)
 
-- Hitos con nombre y, si se quiere, varios verificadores que firman juntos (probado en devnet).
+- Hitos con nombre y, si se quiere, varios verificadores que firman juntos (probado en preprod).
 - Los dos usos, de punta a punta y con una wallet real: bloquear, atestiguar, cobrar,
   hacer check-in y recuperar.
 - Tests de los validadores y tests de punta a punta en una devnet local.
@@ -52,7 +52,7 @@ más confianza.
 ## Lo que sigue
 
 1. Desbloqueo parcial por hito.
-2. Evidencia adjunta a cada hito y recordatorios antes de que venza un check-in.
+2. Evidencia adjunta a cada hito y avisos automáticos antes de que venza un check-in.
 3. Auditoría externa antes de ir a mainnet.
 
 ## Equipo
