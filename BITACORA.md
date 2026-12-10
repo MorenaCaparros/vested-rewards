@@ -24,6 +24,14 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 
 ## 10/12/2026
 
+### Herencia en preprod y límite de pedidos de Demeter
+Crear, esperar el plazo (portón cerrado y después abierto) y cobrar funcionaron.
+Cobro: `8a03e36198f45ade6767fac727a3858ca61d61089bd0c39b70847f2d7ea80747`.
+
+**Error encontrado y corregido:** Demeter responde 429 si se le pide seguido y Mesh
+devuelve una lista vacía, así que la app mostraba "sin fondos". Ahora una respuesta
+vacía se confirma antes de creerla (`frontend/src/lib/reliable.ts`).
+
 ### Campaña completa en preprod
 Con el portón abierto tras atestiguar un hito, cobro parcial de 14,07 de 20 ADA.
 Durante la prueba la app llegó a mostrar "sin fondos" por una respuesta vacía del

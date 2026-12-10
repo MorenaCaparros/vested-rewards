@@ -14,6 +14,7 @@ import {
   type Deal,
   type Role,
 } from "./lib/deal";
+import { readOrFail } from "./lib/reliable";
 
 /** Validity bounds are set a little in the past to absorb clock differences. */
 const CLOCK_MARGIN = 90_000;
@@ -44,15 +45,24 @@ export function DealCard({ deal, session, onRemove }: Props) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [readError, setReadError] = useState("");
 
   const refresh = useCallback(async () => {
     if (!session) return;
     try {
-      const [conditionUtxo, vestings] = await Promise.all([
-        session.rewards.findConditionUtxo(deal.params),
-        session.rewards.findVestingUtxos(deal.params),
-      ]);
-      const vestingUtxo = vestings[0];
+      const scripts = session.rewards.getScripts(deal.params);
+      // `get` exists on every provider the app creates and throws on failure.
+      const api = session.provider as unknown as { get(path: string): Promise<unknown> };
+      const probe = (address: string) => () => api.get(`addresses/${address}/utxos?count=1`);
+      // One after the other, to stay under the provider's rate limit.
+      const [conditionUtxo] = await readOrFail(async () => {
+        const found = await session.rewards.findConditionUtxo(deal.params);
+        return found ? [found] : [];
+      }, probe(scripts.conditionAddress));
+      const [vestingUtxo] = await readOrFail(
+        () => session.rewards.findVestingUtxos(deal.params),
+        probe(scripts.vestingAddress),
+      );
       setChain({
         conditionUtxo,
         condition: conditionUtxo && conditionFromUtxo(conditionUtxo),
@@ -61,15 +71,17 @@ export function DealCard({ deal, session, onRemove }: Props) {
           vestingUtxo?.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0",
         ),
       });
+      setReadError("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      // Keep showing the last good answer.
+      setReadError(err instanceof Error ? err.message : String(err));
     }
   }, [deal, session]);
 
   useEffect(() => {
     void refresh();
     const clock = setInterval(() => setNow(Date.now()), 1000);
-    const poll = setInterval(() => void refresh(), 30_000);
+    const poll = setInterval(() => void refresh(), 60_000);
     return () => {
       clearInterval(clock);
       clearInterval(poll);
@@ -147,7 +159,7 @@ export function DealCard({ deal, session, onRemove }: Props) {
       {!session ? (
         <p>Conectá tu wallet para ver el estado en la cadena.</p>
       ) : !chain ? (
-        <p>Consultando la cadena…</p>
+        <p>{readError ? "" : "Consultando la cadena…"}</p>
       ) : (
         <>
           {gate && (
@@ -202,6 +214,7 @@ export function DealCard({ deal, session, onRemove }: Props) {
       {busy && <p>{busy} firmá en tu wallet y esperá la confirmación.</p>}
       {message && <p><a href={message} target="_blank" rel="noreferrer">Ver la transacción</a></p>}
       {error && <p className="alert">{error}</p>}
+      {readError && <p className="alert">{readError}</p>}
 
       <div className="row">
         <button className="link" onClick={copyLink}>{copied ? "Link copiado" : "Copiar link de invitación"}</button>
