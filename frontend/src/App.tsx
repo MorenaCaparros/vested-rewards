@@ -5,6 +5,8 @@ import { CreateForm } from "./CreateForm";
 import { DealCard } from "./DealCard";
 import { DealTerms } from "./DealTerms";
 import { Demo } from "./Demo";
+import { Landing } from "./Landing";
+import { Logo } from "./Logo";
 import { connect, createProvider, NETWORK, type Session } from "./lib/chain";
 import { conflictingDeal, decodeDeal, dealId, loadDeals, removeDeal, saveDeal, type Deal } from "./lib/deal";
 
@@ -25,7 +27,7 @@ export function App() {
   const [wallets, setWallets] = useState<{ id: string; name: string }[]>([]);
   const [deals, setDeals] = useState<Deal[]>(() => loadDeals());
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"deals" | "create" | "demo">("deals");
+  const [tab, setTab] = useState<"home" | "deals" | "create" | "demo">("home");
   // A link someone sent: shown in full, and saved only if accepted.
   const [invite, setInvite] = useState<Deal | null>(null);
   const [todos, setTodos] = useState<Record<string, string>>({});
@@ -74,6 +76,7 @@ export function App() {
     setError("");
     try {
       setSession(await connect(id, provider!));
+      setTab("deals");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -82,66 +85,35 @@ export function App() {
   return (
     <main>
       <header>
-        <div>
-          <h1>Vested Rewards</h1>
-          <p className="muted">Plata que se libera de a poco, y solo si se cumple una condición.</p>
+        <div className="brand">
+          <Logo /> Vested Rewards
         </div>
-        <span className="badge">{NETWORK}</span>
+        <div className="row">
+          <span className="pill">{NETWORK}</span>
+          {session ? (
+            <button className="pill" title="Copiar mi dirección"
+              onClick={() => navigator.clipboard.writeText(session.address)}>
+              {session.walletName} · {session.address.slice(0, 14)}…{session.address.slice(-4)} ⧉
+            </button>
+          ) : (
+            provider && wallets.map((w) => (
+              <button key={w.id} className="primary" onClick={() => onConnect(w.id)}>
+                Conectar {w.name}
+              </button>
+            ))
+          )}
+        </div>
       </header>
 
       {error && <p className="alert">{error}</p>}
 
-      {provider === null ? (
+      {provider === null && tab !== "demo" && tab !== "home" && (
         <section className="card">
           <h2>Falta la clave del proveedor</h2>
           <p>
             Copiá <code>frontend/.env.example</code> a <code>frontend/.env.local</code>, completá una
-            clave de Blockfrost o Koios para preprod y reiniciá <code>just frontend</code>.
+            clave de Demeter, Koios o Blockfrost para preprod y reiniciá <code>just frontend</code>.
           </p>
-        </section>
-      ) : session === null ? (
-        <section className="card">
-          <h2>Conectá tu wallet</h2>
-          {wallets.length === 0 ? (
-            <p>
-              No encontramos ninguna wallet de Cardano. Instalá Eternl o Lace, cambiala a preprod y
-              recargá la página.
-            </p>
-          ) : (
-            <div className="row">
-              {wallets.map((w) => (
-                <button key={w.id} onClick={() => onConnect(w.id)}>
-                  {w.name}
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-      ) : (
-        <p className="muted">
-          Conectado con {session.walletName}: <code>{session.address.slice(0, 24)}…</code>{" "}
-          <button
-            className="link"
-            onClick={() => navigator.clipboard.writeText(session.address)}
-          >
-            copiar mi dirección
-          </button>
-        </p>
-      )}
-
-      {invite && (
-        <section className="card">
-          <h2>Te invitaron a: {invite.title}</h2>
-          <p className="muted">
-            El título lo escribió quien mandó el link. Revisá las condiciones antes de guardarlo.
-          </p>
-          <DealTerms deal={invite} keyHash={session?.keyHash} />
-          <div className="row">
-            <button className="primary" onClick={() => { setDeals(saveDeal(invite)); setInvite(null); }}>
-              Guardar en mis acuerdos
-            </button>
-            <button onClick={() => setInvite(null)}>Descartar</button>
-          </div>
         </section>
       )}
 
@@ -159,6 +131,9 @@ export function App() {
       )}
 
       <nav>
+        <button className={tab === "home" ? "tab active" : "tab"} onClick={() => setTab("home")}>
+          Inicio
+        </button>
         <button className={tab === "deals" ? "tab active" : "tab"} onClick={() => setTab("deals")}>
           Mis acuerdos ({deals.length})
         </button>
@@ -170,7 +145,9 @@ export function App() {
         </button>
       </nav>
 
-      {tab === "demo" ? (
+      {tab === "home" ? (
+        <Landing wallets={session || !provider ? [] : wallets} onConnect={onConnect} onDemo={() => setTab("demo")} />
+      ) : tab === "demo" ? (
         <Demo />
       ) : tab === "create" ? (
         <CreateForm

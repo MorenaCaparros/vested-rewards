@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { explorerUrl, keyHashOf, send, type Session } from "./lib/chain";
 import { creating, dealId, encodeDeal, setPendingLock, type Deal, type Template } from "./lib/deal";
 import { registerAndLock } from "./lib/lock";
+import { Timeline } from "./Timeline";
 
 const MINUTE = 60_000;
 const UNITS = { minutos: MINUTE, horas: 60 * MINUTE, días: 24 * 60 * MINUTE };
@@ -113,7 +114,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
   };
 
   return (
-    <form className="card" onSubmit={submit}>
+    <form className={`card ${template}`} onSubmit={submit}>
       <div className="templates">
         {(Object.keys(TEMPLATES) as Template[]).map((key) => (
           <button
@@ -161,6 +162,15 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
           </select>
         </label>
       </div>
+      <div className="chips">
+        {([["Demo rápida", "10", "minutos", "3"], ["1 semana", "7", "días", "2"], ["3 meses", "90", "días", "30"]] as const).map(
+          ([name, length, u, silence]) => (
+            <button type="button" key={name} onClick={() => { setDuration(length); setUnit(u); setGrace(silence); }}>
+              {name}
+            </button>
+          ),
+        )}
+      </div>
       {campaign ? (
         <label>
           Hitos necesarios para cobrar
@@ -178,6 +188,8 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
           El calendario empieza ahora, no cuando faltes: si ya terminó, tu heredero cobra todo junto.
         </p>
       )}
+
+      <Timeline campaign={campaign} length={Number(duration) * UNITS[unit]} grace={Number(grace) * UNITS[unit]} />
 
       <p className="muted">
         Lo que nadie cobre vuelve a vos pasado el doble de la duración. Tu wallet necesita colateral

@@ -20,6 +20,8 @@ import {
   type Role,
 } from "./lib/deal";
 import { registerAndLock } from "./lib/lock";
+import { Ring } from "./Ring";
+import { durationText } from "./lib/terms";
 import { inTurn, readOrFail } from "./lib/reliable";
 
 /** Validity bounds are set a little in the past to absorb clock differences. */
@@ -194,7 +196,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
         <div>
           <h2>{deal.title}</h2>
           <p className="muted">
-            {deal.template === "campaign" ? "Recompensas por hitos" : "Herencia en cuotas"} · {ada(terms.lovelace)}
+            {deal.template === "campaign" ? "🎯 Recompensas por hitos" : "🕯️ Herencia"}
           </p>
         </div>
         <div className="row">
@@ -203,17 +205,36 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
         </div>
       </header>
 
-      <div className="bar" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-        <div style={{ width: `${percent}%` }} />
+      <div className="money">
+        <Ring released={percent} claimed={Number((claimed * 100n) / (terms.lovelace || 1n))} label="liberado" />
+        <div>
+          {chain && !chain.vestingUtxo ? (
+            <p className="amount">
+              <small>En el contrato</small>
+              Sin fondos
+            </p>
+          ) : (
+          <p className="amount">
+            <small>{roles.includes("claimant") ? "Podés cobrar ahora" : "Liberado por tiempo"}</small>
+            {ada(roles.includes("claimant") ? (gate?.open && !underfunded ? claimable : 0n) : vested)}
+          </p>
+          )}
+          <div className="stats">
+            <div><small>Total</small>{ada(terms.lovelace)}</div>
+            {chain?.vestingUtxo && <div><small>Bloqueado</small>{ada(chain.remaining)}</div>}
+            {chain?.vestingUtxo && <div><small>Cobrado</small>{ada(claimed)}</div>}
+          </div>
+          {!(chain && !chain.vestingUtxo) && <p className="countdown">
+            {now < terms.endTime ? (
+              <>Termina de liberarse en <b>{durationText(terms.endTime - now)}</b></>
+            ) : now < terms.recoveryTime ? (
+              <>Todo liberado. Vuelve a quien financió en <b>{durationText(terms.recoveryTime - now)}</b></>
+            ) : (
+              <>Calendario terminado: quien financió ya puede recuperar lo no cobrado</>
+            )}
+          </p>}
+        </div>
       </div>
-      <p className="muted">
-        Liberado por tiempo: {ada(vested)} ({percent}%) · termina {date(terms.endTime)}
-      </p>
-
-      <details>
-        <summary>Ver las condiciones completas</summary>
-        <DealTerms deal={deal} keyHash={session?.keyHash} />
-      </details>
 
       {!session ? (
         <p>Conectá tu wallet para ver el estado en la cadena.</p>
@@ -292,6 +313,11 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
           )}
         </>
       )}
+
+      <details>
+        <summary>Ver las condiciones completas</summary>
+        <DealTerms deal={deal} keyHash={session?.keyHash} />
+      </details>
 
       {celebrate && <Celebration amount={celebrate} />}
       {busy && <p>{busy} firmá en tu wallet y esperá la confirmación.</p>}
