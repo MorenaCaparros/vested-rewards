@@ -45,3 +45,50 @@ code { overflow-wrap: anywhere; }
 .terms dt { color: var(--muted); }
 .terms dd { margin: 0; overflow-wrap: anywhere; }
 details summary { cursor: pointer; color: var(--accent); }
+
+/* A campaign is lively; an inheritance is warm and calm. */
+.card.campaign { --accent: #7c5cff; border-top: 4px solid var(--accent); }
+.card.inheritance { --accent: #b7791f; border-top: 4px solid var(--accent); }
+.card.inheritance h2 { font-family: Georgia, "Times New Roman", serif; }
+.card { position: relative; overflow: hidden; }
+.card.campaign .bar div { background: linear-gradient(90deg, #7c5cff, #ff5d8f, #ffb020); }
+.bar div { transition: width 1s linear; }
+
+.state { display: flex; align-items: center; gap: 16px; margin: 8px 0; }
+.state p { margin: 0; }
+.doors { width: 96px; flex: none; }
+.doors .arch { fill: none; stroke: var(--line); stroke-width: 5; }
+.doors .light { fill: var(--ok); opacity: 0; transition: opacity .8s; }
+.doors .door { transition: transform 1s cubic-bezier(.6, 0, .2, 1); transform-box: fill-box; }
+.doors .door path { fill: var(--accent); }
+.doors .door circle { fill: var(--card); }
+.doors.open .light { opacity: .35; }
+.doors .left { transform-origin: left center; }
+.doors .right { transform-origin: right center; }
+.doors.open .door { transform: scaleX(.22); }
+.doors .door circle { transition: opacity .4s; }
+.doors.open .door circle { opacity: 0; }
+
+.road { display: flex; list-style: none; margin: 16px 0; padding: 0; }
+.road li { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: .75rem; color: var(--muted); position: relative; }
+.road li + li::before { content: ""; position: absolute; top: 15px; right: calc(50% + 18px); width: calc(100% - 36px); height: 3px; background: var(--line); }
+.road li.done + li::before { background: var(--accent); }
+.road span { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--line); background: var(--card); transition: background .4s; }
+.road li.done span { background: var(--accent); border-color: var(--accent); color: #fff; animation: pop .5s ease-out; }
+.road li.next span { border-color: var(--accent); animation: pulse 1.8s ease-in-out infinite; }
+
+.celebration { display: flex; flex-direction: column; align-items: center; padding: 12px; animation: pop .5s ease-out; }
+.celebration strong { font-size: 2rem; color: var(--ok); }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti i { position: absolute; top: -12px; width: 8px; height: 12px; border-radius: 2px; opacity: 0; animation: fall linear 2 both; }
+
+.today { border-left: 4px solid var(--ok); }
+.today ul { margin: 8px 0 0; padding-left: 18px; }
+
+@keyframes pop { 0% { transform: scale(.6); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent); } }
+@keyframes fall { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(420px) rotate(540deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -2,7 +2,10 @@ import type { UTxO } from "@meshsdk/core";
 import { conditionFromUtxo, type ConditionState } from "@offchain/vested";
 import { useCallback, useEffect, useState } from "react";
 
+import { Celebration } from "./Celebration";
 import { DealTerms } from "./DealTerms";
+import { Gate } from "./Gate";
+import { Milestones } from "./Milestones";
 import { explorerUrl, probe, refreshFromChain, send, type Session } from "./lib/chain";
 import {
   creating,
@@ -40,9 +43,15 @@ const ada = (lovelace: bigint) =>
 
 const date = (ms: number) => new Date(ms).toLocaleString("es-AR", { hourCycle: "h23" });
 
-type Props = { deal: Deal; session: Session | null; onRemove: () => void };
+type Props = {
+  deal: Deal;
+  session: Session | null;
+  onRemove: () => void;
+  /** What this wallet can do on the deal right now, for the summary on top. */
+  onTodo: (id: string, todo: string | null) => void;
+};
 
-export function DealCard({ deal, session, onRemove }: Props) {
+export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   const [chain, setChain] = useState<OnChain | null>(null);
   const [now, setNow] = useState(Date.now());
   const [busy, setBusy] = useState("");
@@ -51,6 +60,7 @@ export function DealCard({ deal, session, onRemove }: Props) {
   const [copied, setCopied] = useState(false);
   const [readError, setReadError] = useState("");
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [celebrate, setCelebrate] = useState("");
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -101,9 +111,11 @@ export function DealCard({ deal, session, onRemove }: Props) {
     setBusy(label);
     setError("");
     setMessage("");
+    setCelebrate("");
     try {
       setMessage(explorerUrl(await action()));
       await refresh();
+      return true;
     } catch (err) {
       setError(err instanceof Error ? err.message : JSON.stringify(err));
     } finally {
@@ -127,11 +139,36 @@ export function DealCard({ deal, session, onRemove }: Props) {
   const gate = chain?.condition ? gateStatus(params.rule, chain.condition, now - CLOCK_MARGIN) : null;
   const percent = Number((vested * 100n) / (terms.lovelace || 1n));
 
-  const claim = () =>
-    run("Cobrando…", async () =>
+  const claim = async () => {
+    const amount = ada(claimable);
+    const done = await run("Cobrando…", async () =>
       send(session!, await session!.rewards.claim(
         params, terms, chain!.vestingUtxo!, chain!.conditionUtxo!, Date.now() - CLOCK_MARGIN)),
     );
+    if (done) setCelebrate(amount);
+  };
+
+  // What this wallet could do now, said once for the summary on top.
+  let todo: string | null = null;
+  if (chain?.vestingUtxo) {
+    if (roles.includes("claimant") && gate?.open && claimable > 0n && !underfunded) {
+      todo = "tenés un cobro disponible";
+    } else if (roles.includes("authority") && chain.condition?.kind === "heartbeat" && gate?.open) {
+      todo = "venció tu check-in: tu heredero ya puede cobrar";
+    } else if (
+      roles.includes("authority") && chain.condition?.kind === "attested" &&
+      params.rule.kind === "milestones" && chain.condition.count < params.rule.required
+    ) {
+      todo = "hay hitos por revisar";
+    } else if (roles.includes("locker") && now - CLOCK_MARGIN > terms.recoveryTime) {
+      todo = "podés recuperar lo no cobrado";
+    }
+  }
+  const id = dealId(deal);
+  useEffect(() => {
+    onTodo(id, todo);
+    return () => onTodo(id, null);
+  }, [id, todo, onTodo]);
 
   const update = (label: string, next: ConditionState) =>
     run(label, async () =>
@@ -152,7 +189,7 @@ export function DealCard({ deal, session, onRemove }: Props) {
   };
 
   return (
-    <article className="card">
+    <article className={`card ${deal.template}`}>
       <header>
         <div>
           <h2>{deal.title}</h2>
@@ -185,10 +222,16 @@ export function DealCard({ deal, session, onRemove }: Props) {
       ) : (
         <>
           {gate && (
-            <p className={gate.open ? "gate open" : "gate"}>
-              {gate.open ? "Portón abierto" : "Portón cerrado"} · {gate.reason}
-              {!gate.open && gate.opensAt ? `. Se abre ${date(gate.opensAt)} si no hay un nuevo check-in.` : ""}
-            </p>
+            <div className="state">
+              <Gate open={gate.open} />
+              <p className={gate.open ? "gate open" : "gate"}>
+                {gate.open ? "Portón abierto" : "Portón cerrado"} · {gate.reason}
+                {!gate.open && gate.opensAt ? `. Se abre ${date(gate.opensAt)} si no hay un nuevo check-in.` : ""}
+              </p>
+            </div>
+          )}
+          {params.rule.kind === "milestones" && chain.condition?.kind === "attested" && (
+            <Milestones done={chain.condition.count} required={params.rule.required} />
           )}
           <p className="muted">
             {chain.vestingUtxo
@@ -250,6 +293,7 @@ export function DealCard({ deal, session, onRemove }: Props) {
         </>
       )}
 
+      {celebrate && <Celebration amount={celebrate} />}
       {busy && <p>{busy} firmá en tu wallet y esperá la confirmación.</p>}
       {message && <p><a href={message} target="_blank" rel="noreferrer">Ver la transacción</a></p>}
       {error && <p className="alert">{error}</p>}

@@ -1,5 +1,5 @@
 import { BrowserWallet } from "@meshsdk/core";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CreateForm } from "./CreateForm";
 import { DealCard } from "./DealCard";
@@ -27,6 +27,16 @@ export function App() {
   const [tab, setTab] = useState<"deals" | "create">("deals");
   // A link someone sent: shown in full, and saved only if accepted.
   const [invite, setInvite] = useState<Deal | null>(null);
+  const [todos, setTodos] = useState<Record<string, string>>({});
+
+  const onTodo = useCallback((id: string, todo: string | null) => {
+    setTodos((current) => {
+      if ((current[id] ?? null) === todo) return current;
+      const { [id]: _, ...rest } = current;
+      return todo ? { ...rest, [id]: todo } : rest;
+    });
+  }, []);
+  const pending = deals.filter((d) => todos[dealId(d)]);
 
   useEffect(() => {
     // Wallet extensions inject themselves some time after the page loads, and
@@ -134,6 +144,19 @@ export function App() {
         </section>
       )}
 
+      {session && tab === "deals" && pending.length > 0 && (
+        <section className="card today">
+          <h2>Para hacer ahora</h2>
+          <ul>
+            {pending.map((d) => (
+              <li key={dealId(d)}>
+                <strong>{d.title}</strong>: {todos[dealId(d)]}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <nav>
         <button className={tab === "deals" ? "tab active" : "tab"} onClick={() => setTab("deals")}>
           Mis acuerdos ({deals.length})
@@ -161,6 +184,7 @@ export function App() {
             key={dealId(deal)}
             deal={deal}
             session={session}
+            onTodo={onTodo}
             onRemove={() => setDeals(removeDeal(dealId(deal)))}
           />
         ))
