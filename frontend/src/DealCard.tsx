@@ -22,11 +22,13 @@ import {
   type Role,
 } from "./lib/deal";
 import { friendly } from "./lib/friendly";
+import { claimGuide } from "./lib/guide";
 import { registerAndLock } from "./lib/lock";
 import { Ring } from "./Ring";
 import { Signatures } from "./Signatures";
 import { durationText } from "./lib/terms";
 import { inTurn, readOrFail } from "./lib/reliable";
+import { calendarFile, download } from "./lib/reminders";
 
 /** Validity bounds are set a little in the past to absorb clock differences. */
 const CLOCK_MARGIN = 90_000;
@@ -238,8 +240,21 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
         params, terms, chain!.vestingUtxo!, Date.now() - CLOCK_MARGIN)),
     );
 
+  const link = () => `${location.origin}${location.pathname}#d=${encodeDeal(deal)}`;
+
+  // The next date this person should not miss, if there is one.
+  const opensAt = gate && !gate.open ? gate.opensAt : undefined;
+  const reminder =
+    roles.includes("authority") && opensAt
+      ? { at: opensAt - 60 * 60_000, title: `Dar señales de vida: ${deal.title}`,
+          details: "Si no hacés check-in, tu heredero podrá cobrar." }
+      : roles.includes("claimant") && now < terms.recoveryTime
+        ? { at: terms.recoveryTime - 60 * 60_000, title: `Cobrar antes de que venza: ${deal.title}`,
+            details: "Después de esta fecha, quien financió puede retirar lo no cobrado." }
+        : null;
+
   const copyLink = async () => {
-    await navigator.clipboard.writeText(`${location.origin}${location.pathname}#d=${encodeDeal(deal)}`);
+    await navigator.clipboard.writeText(link());
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -404,6 +419,18 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
 
       <div className="row">
         <button className="link" onClick={copyLink}>{copied ? "Link copiado" : "Copiar link de invitación"}</button>
+        {reminder && reminder.at > now && (
+          <button className="link"
+            onClick={() => download("recordatorio.ics", calendarFile({ id, ...reminder }), "text/calendar")}>
+            Agregar recordatorio al calendario
+          </button>
+        )}
+        {deal.template === "inheritance" && (
+          <button className="link"
+            onClick={() => download("como-cobrar.txt", claimGuide(deal, link()), "text/plain;charset=utf-8")}>
+            Hoja para el heredero
+          </button>
+        )}
         <button className="link" onClick={() => { refreshFromChain(); void refresh(); }}>Actualizar</button>
         <button className="link" onClick={() => (confirmRemove ? onRemove() : setConfirmRemove(true))}>
           {confirmRemove ? "Confirmar: quitar (se pierde el link)" : "Quitar de este navegador"}
