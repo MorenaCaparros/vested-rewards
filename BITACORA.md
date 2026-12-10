@@ -20,7 +20,7 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 - [ ] Probar en preprod con cuentas separadas por rol.
 - [ ] Test de integración de *recuperar* en devnet.
 - [ ] Revisar el límite de pedidos de Demeter antes de la demo.
-- [ ] Correr `just build` y `just test` desde un clon limpio.
+- [x] Correr `just build` y `just test` desde un clon limpio (repetir con el commit final).
 - [ ] Direcciones de scripts y policy IDs de preprod en el README.
 - [ ] README: integrantes, descripción y cómo correrlo.
 - [ ] Pitch en PDF (rentabilidad).
@@ -28,6 +28,12 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 - [ ] Formulario final con URL del repo y SHA: **domingo 13/12, 15:00 ART** (18:00 UTC). El pitch en PDF admite hasta el 15/12, 15:00 ART, si no nos llaman a presentar.
 
 ## 10/12/2026
+
+### Clon limpio y Koios de punta a punta
+Desde un clon nuevo de GitHub (`1e390fe`), `just build` y `just test` pasaron: 48 checks
+de Aiken (incluye los de la plantilla), 15 tests off-chain con devnet obligatoria y 13
+del frontend. Cobro del heredero firmado y enviado con Koios:
+`ec895012c4512bed25cc0b78826c367253f98a5483b28371c3ea399907aea849`.
 
 ### Menos pedidos y Koios como respaldo
 Las lecturas se comparten 30 s, cada tarjeta consulta cada 2 minutos (no con la pestaña

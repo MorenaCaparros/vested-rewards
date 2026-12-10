@@ -56,8 +56,8 @@ no new accounts).
 
 If the provider rate-limits, add `VITE_DATA_PROVIDER=koios` to switch to Koios,
 which needs no token. Its requests go through the app's own server, because Koios
-does not allow direct calls from a browser. The preprod runs below used Demeter;
-with Koios we have checked reading deals and building a claim.
+does not allow direct calls from a browser. The preprod runs below used Demeter,
+except the heir's last claim, signed and submitted through Koios.
 
 The app has no server. A deal travels as an invite link, which carries public data
 only, and is remembered in the browser.
@@ -113,6 +113,7 @@ The vesting script is shared by every deal (contracts-library):
 | Lock 20 ADA | [`a65b063b…`](https://preprod.cardanoscan.io/transaction/a65b063b45724513a5707e433d021dac0a5cec9dd6e7400b0344a9c2c7c533a3) |
 | Heir claims after the grace period | [`8a03e361…`](https://preprod.cardanoscan.io/transaction/8a03e36198f45ade6767fac727a3858ca61d61089bd0c39b70847f2d7ea80747) |
 | Owner checks in, closing the gate | [`d2d554d8…`](https://preprod.cardanoscan.io/transaction/d2d554d8815b66929d294ac64e0d62eee19b28c3445924b43df6729119a2fcb6) |
+| Heir claims the rest (via Koios) | [`ec895012…`](https://preprod.cardanoscan.io/transaction/ec895012c4512bed25cc0b78826c367253f98a5483b28371c3ea399907aea849) |
 
 In these runs a single wallet account played every role.
 
