@@ -41,3 +41,7 @@ input, select { width: 100%; }
 .alert { color: var(--bad); border: 1px solid var(--bad); border-radius: 8px; padding: 8px 12px; overflow-wrap: anywhere; }
 .progress { padding-left: 18px; overflow-wrap: anywhere; }
 code { overflow-wrap: anywhere; }
+.terms { display: grid; grid-template-columns: minmax(120px, auto) 1fr; gap: 4px 12px; font-size: .85rem; margin: 8px 0 12px; }
+.terms dt { color: var(--muted); }
+.terms dd { margin: 0; overflow-wrap: anywhere; }
+details summary { cursor: pointer; color: var(--accent); }

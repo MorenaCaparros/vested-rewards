@@ -175,6 +175,26 @@ export function matchVestingUtxos(utxos: UTxO[], datum: VestingDatum): UTxO[] {
     .sort((a, b) => rank(a) - rank(b) || Number(lovelaceOf(b) - lovelaceOf(a)));
 }
 
+/** The ledger's complaint when a stake credential is registered twice. */
+export const isAlreadyRegistered = (error: unknown) =>
+  /StakeKeyRegistered|StakeKeyAlreadyRegistered|already\s*registered/i.test(
+    error instanceof Error ? `${error.message} ${JSON.stringify(error)}` : JSON.stringify(error),
+  );
+
+/**
+ * A claim must leave locked what has not vested yet. A UTxO holding no more
+ * than that has nothing to pay, and building the claim anyway would make up
+ * the difference from the claimant's own wallet.
+ */
+export function assertClaimable(vestingUtxo: UTxO, terms: VestingTerms, atMs: number): void {
+  const length = BigInt(terms.endTime - terms.startTime);
+  const elapsed = BigInt(Math.min(Math.max(Math.floor(atMs) - terms.startTime, 0), Number(length)));
+  const unvested = terms.lovelace - (terms.lovelace * elapsed) / length;
+  if (lovelaceOf(vestingUtxo) <= unvested) {
+    throw new Error("Nothing to claim: this UTxO holds no more than what is still unvested.");
+  }
+}
+
 export type VestedProvider = IFetcher & ISubmitter;
 
 export type VestedRewardsInput = {
@@ -380,6 +400,7 @@ export class VestedRewards {
   ): Promise<BuiltTx> => {
     const s = this.getScripts(params);
     const datum = vestingDatumFor(params, s, terms);
+    assertClaimable(vestingUtxo, terms, validFromMs);
     return this.builder.build(
       [
         ...claimParts({

@@ -4,9 +4,11 @@ import {
   decodeDeal,
   encodeDeal,
   gateStatus,
-  isLockPending,
+  loadDeals,
+  pendingLock,
+  saveDeal,
   rolesOf,
-  setLockPending,
+  setPendingLock,
   vestedAt,
   type Deal,
 } from "./deal";
@@ -72,18 +74,41 @@ describe("gate status", () => {
   });
 });
 
+const memory = () => {
+  const items = new Map<string, string>();
+  return {
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, v: string) => void items.set(k, v),
+    removeItem: (k: string) => void items.delete(k),
+  } as Storage;
+};
+
 describe("locking again", () => {
-  it("is only offered while the lock is known to be unfinished", () => {
-    const items = new Map<string, string>();
-    const storage = {
-      getItem: (k: string) => items.get(k) ?? null,
-      setItem: (k: string, v: string) => void items.set(k, v),
-      removeItem: (k: string) => void items.delete(k),
-    } as Storage;
-    expect(isLockPending("a", storage)).toBe(false);
-    setLockPending("a", true, storage);
-    expect(isLockPending("a", storage)).toBe(true);
-    setLockPending("a", false, storage);
-    expect(isLockPending("a", storage)).toBe(false);
+  it("remembers how far creating a deal got", () => {
+    const storage = memory();
+    expect(pendingLock("a", storage)).toBe(null);
+    setPendingLock("a", "", storage);
+    expect(pendingLock("a", storage)).toBe("");
+    setPendingLock("a", "cd".repeat(32), storage);
+    expect(pendingLock("a", storage)).toBe("cd".repeat(32));
+    setPendingLock("a", null, storage);
+    expect(pendingLock("a", storage)).toBe(null);
+  });
+});
+
+describe("saved deals", () => {
+  it("are never replaced by a link with different terms", () => {
+    const storage = memory();
+    saveDeal(deal, storage);
+    const forged = { ...deal, params: { ...deal.params, claimant: "44".repeat(28) } };
+    expect(saveDeal(forged, storage)).toEqual([deal]);
+  });
+
+  it("survive one unreadable entry, which is kept", () => {
+    const storage = memory();
+    storage.setItem("vested-rewards.deals", JSON.stringify(["roto", encodeDeal(deal)]));
+    expect(loadDeals(storage)).toEqual([deal]);
+    saveDeal(deal, storage);
+    expect(storage.getItem("vested-rewards.deals")).toContain("roto");
   });
 });

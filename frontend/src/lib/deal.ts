@@ -109,42 +109,75 @@ export const dealId = (deal: Deal) =>
 
 const STORAGE_KEY = "vested-rewards.deals";
 
-export function loadDeals(storage: Storage = localStorage): Deal[] {
+/** The stored links as they are, including any this version cannot read. */
+function storedCodes(storage: Storage): string[] {
   try {
-    const codes = JSON.parse(storage.getItem(STORAGE_KEY) ?? "[]") as string[];
-    return codes.map(decodeDeal);
+    const codes = JSON.parse(storage.getItem(STORAGE_KEY) ?? "[]") as unknown;
+    return Array.isArray(codes) ? codes.filter((c): c is string => typeof c === "string") : [];
   } catch {
     return [];
   }
 }
 
-/** Add or replace a deal, newest first. */
+const readable = (code: string): Deal | undefined => {
+  try {
+    return decodeDeal(code);
+  } catch {
+    return undefined;
+  }
+};
+
+/** One bad entry does not hide the others. */
+export const loadDeals = (storage: Storage = localStorage): Deal[] =>
+  storedCodes(storage).map(readable).filter((d): d is Deal => d !== undefined);
+
+/** A saved deal with the same identifier but different terms, if there is one. */
+export const conflictingDeal = (deal: Deal, storage: Storage = localStorage): Deal | undefined =>
+  loadDeals(storage).find(
+    (d) => dealId(d) === dealId(deal) && encodeDeal({ ...d, title: "" }) !== encodeDeal({ ...deal, title: "" }),
+  );
+
+/** Add a deal, newest first. A saved deal is never replaced by different terms. */
 export function saveDeal(deal: Deal, storage: Storage = localStorage): Deal[] {
-  const deals = [deal, ...loadDeals(storage).filter((d) => dealId(d) !== dealId(deal))];
-  storage.setItem(STORAGE_KEY, JSON.stringify(deals.map(encodeDeal)));
-  return deals;
+  if (conflictingDeal(deal, storage)) return loadDeals(storage);
+  const others = storedCodes(storage).filter((code) => {
+    const saved = readable(code);
+    return !saved || dealId(saved) !== dealId(deal);
+  });
+  storage.setItem(STORAGE_KEY, JSON.stringify([encodeDeal(deal), ...others]));
+  return loadDeals(storage);
 }
 
 export function removeDeal(id: string, storage: Storage = localStorage): Deal[] {
-  const deals = loadDeals(storage).filter((d) => dealId(d) !== id);
-  storage.setItem(STORAGE_KEY, JSON.stringify(deals.map(encodeDeal)));
-  return deals;
+  const codes = storedCodes(storage).filter((code) => {
+    const saved = readable(code);
+    return !saved || dealId(saved) !== id;
+  });
+  storage.setItem(STORAGE_KEY, JSON.stringify(codes));
+  return loadDeals(storage);
 }
 
 const pendingKey = (id: string) => `${STORAGE_KEY}.pending.${id}`;
 
 /**
- * Whether this browser started a deal and never saw its funds get locked. Only
- * then may it offer to lock again: an empty answer from the provider is not
- * proof that nothing is locked, and locking twice moves real funds.
+ * Where creating a deal stopped, if this browser started it and never saw its
+ * funds get locked: "" before the lock was sent, then the lock's transaction
+ * hash. `null` means nothing is pending. Only a pending deal may be locked from
+ * its card: an empty answer from the provider is not proof that nothing is
+ * locked, and locking twice moves real funds.
  */
-export function setLockPending(id: string, pending: boolean, storage: Storage = localStorage) {
-  if (pending) storage.setItem(pendingKey(id), "1");
-  else storage.removeItem(pendingKey(id));
+export const pendingLock = (id: string, storage: Storage = localStorage): string | null => {
+  const value = storage.getItem(pendingKey(id));
+  return value === null ? null : /^[0-9a-f]{64}$/.test(value) ? value : "";
+};
+
+export function setPendingLock(id: string, value: string | null, storage: Storage = localStorage) {
+  if (value === null) storage.removeItem(pendingKey(id));
+  else storage.setItem(pendingKey(id), value);
 }
 
-export const isLockPending = (id: string, storage: Storage = localStorage) =>
-  storage.getItem(pendingKey(id)) !== null;
+/** Deals this page is creating right now: their card must not offer to lock. */
+export const creating = new Set<string>();
 
 export type Role = "locker" | "authority" | "claimant";
 

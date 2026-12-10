@@ -29,6 +29,17 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 
 ## 10/12/2026
 
+### Tres agentes atacando (contratos, transacciones, app)
+Sobre copias sin claves, con devnet y tests. Nadie logró robar, cobrar de más ni dos veces.
+**Corregido:** la tarjeta y la invitación muestran todas las condiciones y avisan trampas; un
+link no pisa un acuerdo guardado; el reintento retoma desde el registro del portón y recuerda
+un bloqueo ya enviado; `claim()` ya no completa con plata del que cobra un depósito falso;
+aviso de acuerdo con fondos de menos. Test de recuperar en devnet agregado.
+**Anotado como límite (spec):** el calendario corre desde el bloqueo; quien financia recupera
+lo no cobrado; la condición recién está protegida cuando está en la cadena.
+**Pendiente:** alertas de `npm audit` en dependencias de Mesh; spam en la dirección de
+vesting compartida (no probado).
+
 ### Preprod con el portón corregido
 Repetido todo con Koios y una sola cuenta: campaña (crear, bloquear, atestiguar, cobrar,
 recuperar) y herencia (crear, bloquear, cobro tras el silencio, check-in que cierra el

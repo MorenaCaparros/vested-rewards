@@ -5,6 +5,7 @@ import { vestingDatumToData, type VestingDatum } from "@contracts-library/meshjs
 
 import {
   conditionFromUtxo,
+  assertClaimable,
   conditionToData,
   matchVestingUtxos,
   type ConditionState,
@@ -60,5 +61,23 @@ describe("picking a deal's vesting", () => {
     const bare = holding(datum, "1000000");
     delete bare.output.plutusData;
     expect(matchVestingUtxos([bare], datum)).toEqual([]);
+  });
+});
+
+describe("claiming", () => {
+  const terms = { lovelace: 100n, startTime: 0, endTime: 1000, recoveryTime: 2000 };
+  const holding = (lovelace: string): UTxO => ({
+    input: { txHash: "00".repeat(32), outputIndex: 0 },
+    output: { address: "", amount: [{ unit: "lovelace", quantity: lovelace }] },
+  });
+
+  it("is refused when the UTxO holds no more than what is unvested", () => {
+    expect(() => assertClaimable(holding("2"), terms, 500)).toThrow(/Nothing to claim/);
+    expect(() => assertClaimable(holding("50"), terms, 500)).toThrow(/Nothing to claim/);
+  });
+
+  it("is allowed when something has vested out of it", () => {
+    expect(() => assertClaimable(holding("100"), terms, 500)).not.toThrow();
+    expect(() => assertClaimable(holding("2"), terms, 1000)).not.toThrow();
   });
 });

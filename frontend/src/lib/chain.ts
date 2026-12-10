@@ -102,9 +102,18 @@ export function keyHashOf(address: string): string {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Sign with the connected wallet, submit, and wait until the chain has it. */
-export async function send(session: Session, built: BuiltTx): Promise<string> {
+export async function send(
+  session: Session,
+  built: BuiltTx,
+  onSubmitted?: (txHash: string) => void,
+): Promise<string> {
+  // The wallet may have been switched since it connected.
+  if ((await session.wallet.getNetworkId()) !== 0) {
+    throw new Error("La wallet está en mainnet. Cambiala a preprod.");
+  }
   await built.sign();
   await built.submit();
+  onSubmitted?.(built.txHash);
   const deadline = Date.now() + 5 * 60_000;
   while (Date.now() < deadline) {
     try {

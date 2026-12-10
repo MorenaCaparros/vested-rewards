@@ -73,6 +73,15 @@ command, or its Docker distribution installed in `~/.yaci-devkit`. Without one, 
 end-to-end tests are **skipped**; set `CARDANO_INIT_REQUIRE_DEVNET=1` to make that
 an error.
 
+## Security review
+
+We attacked the contracts, the transactions and the app with unit tests and a local
+devnet. The serious finding, a condition accepted at any address, is fixed. The
+remaining design limits are listed in [`spec/gate.md`](spec/gate.md#known-limits);
+the main one to know is that an inheritance vests from the day it is locked, so an
+heir who claims after the calendar ends receives everything at once. This was not
+an external audit, and contracts-library is unaudited.
+
 ## Preprod deployment
 
 Our validators are parameterised, so each deal has its own policy ID and script

@@ -3,7 +3,7 @@
 A vesting that only pays out while a condition holds. One mechanism, two uses:
 
 - **Rewards that you earn to keep.** A campaign locks rewards in a contracts-library linear vesting. A participant can only claim while a verifier has attested the milestones the rule asks for. What is never claimed returns to the campaign.
-- **Inheritance in instalments.** An owner locks funds for their heirs. The heirs can only claim once the owner has stopped checking in for longer than a grace period. A new check-in closes the gate again.
+- **Inheritance in instalments.** An owner locks funds for their heirs, vesting on a calendar that starts at the lock. The heirs can only claim once the owner has stopped checking in for longer than a grace period. A new check-in closes the gate again.
 
 The vesting itself is the contracts-library `linear` vesting, unchanged. This project adds the gate that decides *when a claim is allowed*.
 
@@ -83,7 +83,9 @@ Parameters: `utxo_ref`, `token_name`. Mints exactly one token named `token_name`
 
 - **No early forfeiture.** The library vesting only lets the locker recover the remainder after `recovery_time`, which must be after the end of the vesting. Missing a milestone therefore stops further claims immediately, but the unclaimed funds only return to the locker at `recovery_time`.
 - **Trust in the authority.** The campaign owner chooses the verifier, and the inheritance owner is their own authority. A claimant should check who the authority is before accepting a reward.
-- **The initial condition is not validated.** Whoever creates the deal chooses it; a claimant should look at it before relying on the deal.
+- **The calendar runs from the lock, not from the owner's silence.** An heir who claims gets everything vested by then, including what vested while the owner was alive; after `end_time` that is the whole amount in one claim. Instalments only happen while the calendar is still running.
+- **The locker can take unclaimed funds after `recovery_time`**, even ones already earned and vested. A verifier who attests late leaves the claimant little time.
+- **The condition is only protected once it is on chain.** Whoever mints the NFT chooses the first datum, and until the NFT reaches the `condition` script they can still rewrite it. A claimant, or anyone else relying on a deal, should look at the condition UTxO first.
 - **A check-in can be dated somewhat ahead.** The authority chooses the upper bound of its own transaction, so it can push the heartbeat as far forward as the ledger accepts a validity bound (we understand about a day and a half; not tested). It only delays the heir.
 - **Anyone can lock funds that name a gate.** The app only shows vesting UTxOs whose whole datum matches the deal.
 - **A condition UTxO is permanent.** Its few ADA stay locked for good.

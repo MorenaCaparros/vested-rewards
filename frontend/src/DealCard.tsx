@@ -2,18 +2,21 @@ import type { UTxO } from "@meshsdk/core";
 import { conditionFromUtxo, type ConditionState } from "@offchain/vested";
 import { useCallback, useEffect, useState } from "react";
 
+import { DealTerms } from "./DealTerms";
 import { explorerUrl, probe, refreshFromChain, send, type Session } from "./lib/chain";
 import {
+  creating,
   dealId,
   encodeDeal,
   gateStatus,
-  isLockPending,
+  pendingLock,
   rolesOf,
-  setLockPending,
+  setPendingLock,
   vestedAt,
   type Deal,
   type Role,
 } from "./lib/deal";
+import { registerAndLock } from "./lib/lock";
 import { inTurn, readOrFail } from "./lib/reliable";
 
 /** Validity bounds are set a little in the past to absorb clock differences. */
@@ -29,6 +32,7 @@ type OnChain = {
   condition?: ConditionState;
   vestingUtxo?: UTxO;
   remaining: bigint;
+  deposits: number;
 };
 
 const ada = (lovelace: bigint) =>
@@ -46,6 +50,7 @@ export function DealCard({ deal, session, onRemove }: Props) {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [readError, setReadError] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -56,14 +61,18 @@ export function DealCard({ deal, session, onRemove }: Props) {
         const found = await session.rewards.findConditionUtxo(deal.params);
         return found ? [found] : [];
       }, probe(session.provider, scripts.conditionAddress));
-      const [vestingUtxo] = await readOrFail(
+      const vestings = await readOrFail(
         () => session.rewards.findVestingUtxos(deal.params, deal.terms),
         probe(session.provider, scripts.vestingAddress),
       );
+      const vestingUtxo = vestings[0];
+      // The lock this browser sent has landed.
+      if (vestingUtxo && pendingLock(dealId(deal))) setPendingLock(dealId(deal), null);
       setChain({
         conditionUtxo,
         condition: conditionUtxo && conditionFromUtxo(conditionUtxo),
         vestingUtxo,
+        deposits: vestings.length,
         remaining: BigInt(
           vestingUtxo?.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0",
         ),
@@ -109,6 +118,12 @@ export function DealCard({ deal, session, onRemove }: Props) {
   // What a claim sent now would pay: the transaction is dated CLOCK_MARGIN back.
   const payable = vestedAt(terms, now - CLOCK_MARGIN);
   const claimable = chain?.vestingUtxo && payable > claimed ? payable - claimed : 0n;
+  // Claims never leave less than what is still unvested, so this was never funded in full.
+  const underfunded = !!chain?.vestingUtxo && chain.remaining < terms.lovelace - vested;
+  const pending = pendingLock(dealId(deal));
+  const canFinish =
+    roles.includes("locker") && !chain?.vestingUtxo && !!chain?.conditionUtxo &&
+    pending !== null && !creating.has(dealId(deal));
   const gate = chain?.condition ? gateStatus(params.rule, chain.condition, now - CLOCK_MARGIN) : null;
   const percent = Number((vested * 100n) / (terms.lovelace || 1n));
 
@@ -158,6 +173,11 @@ export function DealCard({ deal, session, onRemove }: Props) {
         Liberado por tiempo: {ada(vested)} ({percent}%) · termina {date(terms.endTime)}
       </p>
 
+      <details>
+        <summary>Ver las condiciones completas</summary>
+        <DealTerms deal={deal} keyHash={session?.keyHash} />
+      </details>
+
       {!session ? (
         <p>Conectá tu wallet para ver el estado en la cadena.</p>
       ) : !chain ? (
@@ -176,10 +196,21 @@ export function DealCard({ deal, session, onRemove }: Props) {
               : "No encontramos fondos bloqueados. Puede que no estén confirmados, que ya se hayan cobrado o que el proveedor no haya respondido: recargá en un momento."}
           </p>
 
+          {underfunded && (
+            <p className="alert">
+              Hay menos fondos de los que dice este acuerdo. No cuentes con {ada(terms.lovelace)}.
+            </p>
+          )}
+          {chain.deposits > 1 && (
+            <p className="muted">
+              Hay {chain.deposits} depósitos con estas condiciones; se muestra uno por vez.
+            </p>
+          )}
+
           <div className="row">
             {roles.includes("claimant") && chain.vestingUtxo && (
               <button className="primary" onClick={claim}
-                disabled={!!busy || !gate?.open || claimable === 0n}>
+                disabled={!!busy || !gate?.open || claimable === 0n || underfunded}>
                 Cobrar {ada(claimable)}
               </button>
             )}
@@ -199,17 +230,23 @@ export function DealCard({ deal, session, onRemove }: Props) {
             {roles.includes("locker") && chain.vestingUtxo && now - CLOCK_MARGIN > terms.recoveryTime && (
               <button onClick={recover} disabled={!!busy}>Recuperar lo no cobrado</button>
             )}
-            {roles.includes("locker") && !chain.vestingUtxo && chain.conditionUtxo && isLockPending(dealId(deal)) && (
+            {canFinish && pending === "" && (
               <button disabled={!!busy}
-                onClick={() => run("Bloqueando…", async () => {
-                  const hash = await send(session, await session.rewards.lock(params, terms));
-                  setLockPending(dealId(deal), false);
-                  return hash;
-                })}>
-                Bloquear fondos (si falló al crear)
+                onClick={() => run("Terminando de crear…", () => registerAndLock(session, deal, setBusy))}>
+                Terminar de crear (registrar y bloquear)
               </button>
             )}
           </div>
+          {canFinish && pending && (
+            <p className="muted">
+              El bloqueo ya se envió y falta confirmarlo:{" "}
+              <a href={explorerUrl(pending)} target="_blank" rel="noreferrer">ver la transacción</a>.
+              Si el explorador no la encuentra después de varios minutos,{" "}
+              <button className="link" onClick={() => { setPendingLock(dealId(deal), ""); setNow(Date.now()); }}>
+                reintentar
+              </button>
+            </p>
+          )}
         </>
       )}
 
@@ -221,7 +258,9 @@ export function DealCard({ deal, session, onRemove }: Props) {
       <div className="row">
         <button className="link" onClick={copyLink}>{copied ? "Link copiado" : "Copiar link de invitación"}</button>
         <button className="link" onClick={() => { refreshFromChain(); void refresh(); }}>Actualizar</button>
-        <button className="link" onClick={onRemove}>Quitar de este navegador</button>
+        <button className="link" onClick={() => (confirmRemove ? onRemove() : setConfirmRemove(true))}>
+          {confirmRemove ? "Confirmar: quitar (se pierde el link)" : "Quitar de este navegador"}
+        </button>
       </div>
     </article>
   );

@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
 
 import { explorerUrl, keyHashOf, send, type Session } from "./lib/chain";
-import { dealId, encodeDeal, setLockPending, type Deal, type Template } from "./lib/deal";
+import { creating, dealId, encodeDeal, setPendingLock, type Deal, type Template } from "./lib/deal";
+import { registerAndLock } from "./lib/lock";
 
 const MINUTE = 60_000;
 const UNITS = { minutos: MINUTE, horas: 60 * MINUTE, días: 24 * 60 * MINUTE };
@@ -20,7 +21,7 @@ const TEMPLATES: Record<Template, { name: string; pitch: string }> = {
   },
   inheritance: {
     name: "Herencia en cuotas",
-    pitch: "Tu heredero solo puede cobrar si dejás de dar señales de vida. Si volvés, se cierra.",
+    pitch: "Se libera de a poco desde que bloqueás los fondos. Tu heredero solo cobra si dejás de dar señales de vida.",
   },
 };
 
@@ -47,11 +48,15 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
     setProgress([]);
     setBusy(true);
     const log = (line: string) => setProgress((p) => [...p, line]);
+    let inProgress = "";
     try {
       const lovelace = BigInt(Math.round(Number(ada) * 1_000_000));
       if (lovelace < 5_000_000n) throw new Error("El monto mínimo es 5 ADA.");
       const length = Number(duration) * UNITS[unit];
       if (!(length > 0)) throw new Error("La duración tiene que ser mayor que cero.");
+      if (!campaign && Number(grace) >= Number(duration)) {
+        throw new Error("El plazo sin señales tiene que ser menor que la duración.");
+      }
 
       const seed = await session.rewards.selectSeed();
       const now = Date.now();
@@ -87,15 +92,12 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
       );
       log(`Condición creada: ${explorerUrl(first)}`);
       // Saved from here on, so nothing is lost if a later step fails.
-      setLockPending(dealId(deal), true);
+      inProgress = dealId(deal);
+      creating.add(inProgress);
+      setPendingLock(inProgress, "");
       onCreated(deal);
 
-      log("2 de 3 · Registrando el portón (2 ADA de depósito)…");
-      await send(session, await session.rewards.registerGate(deal.params));
-
-      log("3 de 3 · Bloqueando los fondos…");
-      const last = await send(session, await session.rewards.lock(deal.params, deal.terms));
-      setLockPending(dealId(deal), false);
+      const last = await registerAndLock(session, deal, log);
       log(`Fondos bloqueados: ${explorerUrl(last)}`);
       log("Listo. Compartí el link de invitación desde “Mis acuerdos”.");
       // Not awaited: without focus the browser can leave this pending forever.
@@ -105,6 +107,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
     } catch (err) {
       setError(err instanceof Error ? err.message : JSON.stringify(err));
     } finally {
+      creating.delete(inProgress);
       setBusy(false);
     }
   };
@@ -168,6 +171,12 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
           Se abre si no das señales durante ({unit})
           <input type="number" min="1" value={grace} onChange={(e) => setGrace(e.target.value)} required />
         </label>
+      )}
+
+      {!campaign && (
+        <p className="muted">
+          El calendario empieza ahora, no cuando faltes: si ya terminó, tu heredero cobra todo junto.
+        </p>
       )}
 
       <p className="muted">

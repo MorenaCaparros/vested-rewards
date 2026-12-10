@@ -3,8 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 
 import { CreateForm } from "./CreateForm";
 import { DealCard } from "./DealCard";
+import { DealTerms } from "./DealTerms";
 import { connect, createProvider, NETWORK, type Session } from "./lib/chain";
-import { decodeDeal, dealId, loadDeals, removeDeal, saveDeal, type Deal } from "./lib/deal";
+import { conflictingDeal, decodeDeal, dealId, loadDeals, removeDeal, saveDeal, type Deal } from "./lib/deal";
 
 /** A link like `#d=<code>` adds that deal to this browser. */
 function dealFromLocation(): { deal?: Deal; error?: string } {
@@ -24,6 +25,8 @@ export function App() {
   const [deals, setDeals] = useState<Deal[]>(() => loadDeals());
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"deals" | "create">("deals");
+  // A link someone sent: shown in full, and saved only if accepted.
+  const [invite, setInvite] = useState<Deal | null>(null);
 
   useEffect(() => {
     // Wallet extensions inject themselves some time after the page loads, and
@@ -41,7 +44,11 @@ export function App() {
     const open = () => {
       const { deal, error } = dealFromLocation();
       if (deal) {
-        setDeals(saveDeal(deal));
+        if (conflictingDeal(deal)) {
+          setError("Ya tenés guardado un acuerdo con ese identificador y otras condiciones. No lo reemplazamos.");
+        } else {
+          setInvite(deal);
+        }
         setTab("deals");
         history.replaceState(null, "", window.location.pathname);
       }
@@ -109,6 +116,22 @@ export function App() {
             copiar mi dirección
           </button>
         </p>
+      )}
+
+      {invite && (
+        <section className="card">
+          <h2>Te invitaron a: {invite.title}</h2>
+          <p className="muted">
+            El título lo escribió quien mandó el link. Revisá las condiciones antes de guardarlo.
+          </p>
+          <DealTerms deal={invite} keyHash={session?.keyHash} />
+          <div className="row">
+            <button className="primary" onClick={() => { setDeals(saveDeal(invite)); setInvite(null); }}>
+              Guardar en mis acuerdos
+            </button>
+            <button onClick={() => setInvite(null)}>Descartar</button>
+          </div>
+        </section>
       )}
 
       <nav>
