@@ -11,7 +11,7 @@ describe("calendar reminders", () => {
     const file = calendarFile(event, Date.UTC(2026, 11, 1));
     expect(file).toContain("DTSTART:20270110T120000Z");
     expect(file).toContain("TRIGGER:-P1D");
-    expect(file).toContain("SUMMARY:Check-in\; urgente\\, ya");
+    expect(file).toContain("SUMMARY:Check-in\\; urgente\\, ya");
     expect(file).toContain("DESCRIPTION:línea 1\\nlínea 2");
   });
 
