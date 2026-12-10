@@ -3,7 +3,17 @@ import { conditionFromUtxo, type ConditionState } from "@offchain/vested";
 import { useCallback, useEffect, useState } from "react";
 
 import { explorerUrl, send, type Session } from "./lib/chain";
-import { encodeDeal, gateStatus, rolesOf, vestedAt, type Deal, type Role } from "./lib/deal";
+import {
+  dealId,
+  encodeDeal,
+  gateStatus,
+  isLockPending,
+  rolesOf,
+  setLockPending,
+  vestedAt,
+  type Deal,
+  type Role,
+} from "./lib/deal";
 
 /** Validity bounds are set a little in the past to absorb clock differences. */
 const CLOCK_MARGIN = 90_000;
@@ -149,7 +159,7 @@ export function DealCard({ deal, session, onRemove }: Props) {
           <p className="muted">
             {chain.vestingUtxo
               ? `Quedan ${ada(chain.remaining)} bloqueados · ya cobrado ${ada(claimed)}`
-              : "No hay fondos bloqueados (todavía no se confirmaron, o ya se cobraron)."}
+              : "No encontramos fondos bloqueados. Puede que no estén confirmados, que ya se hayan cobrado o que el proveedor no haya respondido: recargá en un momento."}
           </p>
 
           <div className="row">
@@ -175,10 +185,13 @@ export function DealCard({ deal, session, onRemove }: Props) {
             {roles.includes("locker") && chain.vestingUtxo && now - CLOCK_MARGIN > terms.recoveryTime && (
               <button onClick={recover} disabled={!!busy}>Recuperar lo no cobrado</button>
             )}
-            {roles.includes("locker") && !chain.vestingUtxo && chain.conditionUtxo && claimed === 0n && (
+            {roles.includes("locker") && !chain.vestingUtxo && chain.conditionUtxo && isLockPending(dealId(deal)) && (
               <button disabled={!!busy}
-                onClick={() => run("Bloqueando…", async () =>
-                  send(session, await session.rewards.lock(params, terms)))}>
+                onClick={() => run("Bloqueando…", async () => {
+                  const hash = await send(session, await session.rewards.lock(params, terms));
+                  setLockPending(dealId(deal), false);
+                  return hash;
+                })}>
                 Bloquear fondos (si falló al crear)
               </button>
             )}

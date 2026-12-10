@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 
 import { explorerUrl, keyHashOf, send, type Session } from "./lib/chain";
-import { encodeDeal, type Deal, type Template } from "./lib/deal";
+import { dealId, encodeDeal, setLockPending, type Deal, type Template } from "./lib/deal";
 
 const MINUTE = 60_000;
 const UNITS = { minutos: MINUTE, horas: 60 * MINUTE, días: 24 * 60 * MINUTE };
@@ -87,6 +87,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
       );
       log(`Condición creada: ${explorerUrl(first)}`);
       // Saved from here on, so nothing is lost if a later step fails.
+      setLockPending(dealId(deal), true);
       onCreated(deal);
 
       log("2 de 3 · Registrando el portón (2 ADA de depósito)…");
@@ -94,6 +95,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
 
       log("3 de 3 · Bloqueando los fondos…");
       const last = await send(session, await session.rewards.lock(deal.params, deal.terms));
+      setLockPending(dealId(deal), false);
       log(`Fondos bloqueados: ${explorerUrl(last)}`);
       log("Listo. Compartí el link de invitación desde “Mis acuerdos”.");
       // Not awaited: without focus the browser can leave this pending forever.

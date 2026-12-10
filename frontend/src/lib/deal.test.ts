@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeDeal, encodeDeal, gateStatus, rolesOf, vestedAt, type Deal } from "./deal";
+import {
+  decodeDeal,
+  encodeDeal,
+  gateStatus,
+  isLockPending,
+  rolesOf,
+  setLockPending,
+  vestedAt,
+  type Deal,
+} from "./deal";
 
 const deal: Deal = {
   title: "Programa de becas ñ",
@@ -60,5 +69,21 @@ describe("gate status", () => {
     expect(
       gateStatus({ kind: "milestones", required: 0 }, { kind: "heartbeat", lastCheckin: 0 }, 1).open,
     ).toBe(false);
+  });
+});
+
+describe("locking again", () => {
+  it("is only offered while the lock is known to be unfinished", () => {
+    const items = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => items.get(k) ?? null,
+      setItem: (k: string, v: string) => void items.set(k, v),
+      removeItem: (k: string) => void items.delete(k),
+    } as Storage;
+    expect(isLockPending("a", storage)).toBe(false);
+    setLockPending("a", true, storage);
+    expect(isLockPending("a", storage)).toBe(true);
+    setLockPending("a", false, storage);
+    expect(isLockPending("a", storage)).toBe(false);
   });
 });

@@ -131,6 +131,21 @@ export function removeDeal(id: string, storage: Storage = localStorage): Deal[] 
   return deals;
 }
 
+const pendingKey = (id: string) => `${STORAGE_KEY}.pending.${id}`;
+
+/**
+ * Whether this browser started a deal and never saw its funds get locked. Only
+ * then may it offer to lock again: an empty answer from the provider is not
+ * proof that nothing is locked, and locking twice moves real funds.
+ */
+export function setLockPending(id: string, pending: boolean, storage: Storage = localStorage) {
+  if (pending) storage.setItem(pendingKey(id), "1");
+  else storage.removeItem(pendingKey(id));
+}
+
+export const isLockPending = (id: string, storage: Storage = localStorage) =>
+  storage.getItem(pendingKey(id)) !== null;
+
 export type Role = "locker" | "authority" | "claimant";
 
 export function rolesOf(deal: Deal, keyHash: string): Role[] {
