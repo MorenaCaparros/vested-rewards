@@ -173,8 +173,7 @@ The vesting script is shared by every deal (contracts-library):
 ### Campaign with a committee (1 of 2 verifiers)
 
 Uses the `committee` validator instead of `condition`. The second member is a
-throwaway address that never signs; two signatures out of three members are
-covered by the devnet test.
+throwaway address that never signs.
 
 | | |
 |---|---|
@@ -190,7 +189,26 @@ covered by the devnet test.
 | Lock 20 ADA | [`fa8aa8f4…`](https://preprod.cardanoscan.io/transaction/fa8aa8f49328648ae86ffd329b39bdf733b3721866ac8d53690a7bac67d9a183) |
 | Committee attests the milestone | [`b138df18…`](https://preprod.cardanoscan.io/transaction/b138df186aad1accc8a6cf46c600f11a83c876d62fa21eada62d2eda5ddaf5a3) |
 
-In these runs a single wallet account played every role.
+### Campaign with a committee (2 of 2 verifiers)
+
+Each verifier signed from a separate wallet account, passing the transaction
+as a code inside the app.
+
+| | |
+|---|---|
+| Condition NFT policy ID | `9277b90b45cc7397403974b2026720ae17bbaa9dd9c713147aad4814` |
+| Condition NFT asset name | `milestones` |
+| Committee script address | `addr_test1wpqleqheqq273cczda4n0qplxt6vwv7fz4nuhcjrxjuy57g43q9fm` |
+| Gate script hash | `e63b44ca3c7b908265cbfb7370fef6dcf2d088eae1139ffea6bd9528` |
+
+| Step | Transaction |
+|---|---|
+| Create condition | [`ae3b8978…`](https://preprod.cardanoscan.io/transaction/ae3b8978e28747b1fb4b9867d8c9706dc6efa1996c0bbf736417d05f56694be4) |
+| Lock 20 ADA | [`e25a9a8d…`](https://preprod.cardanoscan.io/transaction/e25a9a8db864f7f243827c623ebad57f002dfe70cd80f8af2eac6c560e8190e4) |
+| Both verifiers attest the milestone | [`4a90d9f4…`](https://preprod.cardanoscan.io/transaction/4a90d9f4df3bce21aec020ac19d8de52a942db065afc3912a7a41f1336fd30ab) |
+
+Except for the second verifier in this last run, a single wallet account played
+every role.
 
 ## Repository layout
 

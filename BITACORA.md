@@ -30,9 +30,10 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 ## 10/12/2026
 
 ### Comité en preprod
-Campaña 1 de 2 con una sola cuenta (el otro miembro es una dirección descartable): crear,
-bloquear y atestiguar por el validador `committee`. En el README. El caso de 2 firmas desde
-la app sigue sin probar en preprod (hace falta otra cuenta); está cubierto en devnet.
+Dos corridas: 1 de 2 con una sola cuenta, y 2 de 2 con dos cuentas distintas de Eternl,
+pasando el código de firma por la app. Ambas en el README.
+Visto: crear un acuerdo justo después de enviar fondos puede dar rechazo del ledger (probablemente
+saldo ya gastado; no confirmado). Reintentar minutos después funcionó.
 
 ### PWA y demo publicada
 App instalable, recordatorios al calendario, hoja para el heredero y pitch en PDF.
