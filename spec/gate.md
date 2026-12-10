@@ -58,6 +58,12 @@ Parameters: `authority`, `nft_policy`, `nft_name`. A spend is accepted when:
 
 There is no path that spends the condition without continuing it, so the NFT never leaves.
 
+### `committee` (spend), optional
+
+An alternative to `condition` for campaigns with several verifiers. Parameters: `members`, `threshold`, `nft_policy`, `nft_name`. A spend is accepted when at least `threshold` distinct `members` signed (`threshold` of at least 1), the condition continues at its own address carrying the NFT and no reference script, and the new datum is `Attested` with **exactly one more** milestone than before. The one-step rule means a co-signer knows what they approve without trusting whoever built the transaction. It has no `Heartbeat` path.
+
+The gate is the same: it is parameterised with whichever condition script the deal uses.
+
 ### `condition_nft` (mint)
 
 Parameters: `utxo_ref`, `token_name`. Mints exactly one token named `token_name`, and only in a transaction that spends `utxo_ref`, so it can happen once. There is no burn path.
@@ -80,6 +86,9 @@ Parameters: `utxo_ref`, `token_name`. Mints exactly one token named `token_name`
 - The gate's rule is part of its hash, so it cannot be changed after locking.
 
 ## Known limits
+
+- **Milestone descriptions are not on chain.** Names and criteria travel in the invite link; the contract only counts. A verifier has the last word.
+- **A committee can stall.** If fewer than `threshold` members are willing to sign, nothing more is attested and the funds return to the locker at `recovery_time`.
 
 - **No early forfeiture.** The library vesting only lets the locker recover the remainder after `recovery_time`, which must be after the end of the vesting. Missing a milestone therefore stops further claims immediately, but the unclaimed funds only return to the locker at `recovery_time`.
 - **Trust in the authority.** The campaign owner chooses the verifier, and the inheritance owner is their own authority. A claimant should check who the authority is before accepting a reward.

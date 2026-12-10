@@ -12,6 +12,11 @@ export type Deal = {
   template: Template;
   params: VestedParams;
   terms: VestingTerms;
+  /**
+   * What each milestone asks for. Agreed between people and shown before
+   * accepting; the contract only counts them.
+   */
+  milestones?: { name: string; criteria: string }[];
 };
 
 type Wire = {
@@ -25,6 +30,9 @@ type Wire = {
   l: string;
   r: number;
   q: [string, number, number, number];
+  m?: [string, string][];
+  /** Several verifiers: how many must sign, then their key hashes. */
+  g?: [number, ...string[]];
 };
 
 const toBase64Url = (text: string) =>
@@ -51,6 +59,10 @@ export function encodeDeal(deal: Deal): string {
     l: params.locker,
     r: params.rule.kind === "milestones" ? params.rule.required : params.rule.graceMs,
     q: [terms.lovelace.toString(), terms.startTime, terms.endTime, terms.recoveryTime],
+    ...(deal.milestones && { m: deal.milestones.map((m) => [m.name, m.criteria] as [string, string]) }),
+    ...(params.committee && {
+      g: [params.committee.threshold, ...params.committee.members] as [number, ...string[]],
+    }),
   };
   return toBase64Url(JSON.stringify(wire));
 }
@@ -69,6 +81,33 @@ const count = (value: unknown): number => {
   return value;
 };
 
+export const MAX_MILESTONES = 12;
+export const MAX_VERIFIERS = 5;
+
+const damaged = () => new Error("El link está incompleto o dañado.");
+
+function milestonesOf(wire: Wire): Deal["milestones"] {
+  if (wire.m === undefined) return undefined;
+  // One description per milestone the contract asks for, no more and no less.
+  if (wire.k !== "campaign" || !Array.isArray(wire.m) || wire.m.length !== wire.r ||
+    wire.m.length > MAX_MILESTONES) {
+    throw damaged();
+  }
+  return wire.m.map((m) => ({ name: String(m?.[0]).slice(0, 60), criteria: String(m?.[1]).slice(0, 240) }));
+}
+
+function committeeOf(wire: Wire): VestedParams["committee"] {
+  if (wire.g === undefined) return undefined;
+  if (wire.k !== "campaign" || !Array.isArray(wire.g)) throw damaged();
+  const [threshold, ...rest] = wire.g;
+  const members = rest.map((member) => hex(member, 56));
+  if (members.length > MAX_VERIFIERS || new Set(members).size !== members.length ||
+    count(threshold) < 1 || count(threshold) > members.length) {
+    throw damaged();
+  }
+  return { members, threshold: count(threshold) };
+}
+
 export function decodeDeal(code: string): Deal {
   let wire: Wire;
   try {
@@ -83,7 +122,10 @@ export function decodeDeal(code: string): Deal {
     wire.k === "campaign"
       ? { kind: "milestones", required: count(wire.r) }
       : { kind: "inactivity", graceMs: count(wire.r) };
+  const milestones = milestonesOf(wire);
+  const committee = committeeOf(wire);
   return {
+    ...(milestones && { milestones }),
     title: String(wire.t).slice(0, 80),
     template: wire.k,
     params: {
@@ -93,6 +135,7 @@ export function decodeDeal(code: string): Deal {
       claimant: hex(wire.c, 56),
       locker: hex(wire.l, 56),
       rule,
+      ...(committee && { committee }),
     },
     terms: {
       lovelace: BigInt(String(wire.q?.[0]).replace(/[^0-9]/g, "") || "0"),
@@ -184,7 +227,8 @@ export type Role = "locker" | "authority" | "claimant";
 export function rolesOf(deal: Deal, keyHash: string): Role[] {
   const roles: Role[] = [];
   if (deal.params.claimant === keyHash) roles.push("claimant");
-  if (deal.params.authority === keyHash) roles.push("authority");
+  const { committee, authority } = deal.params;
+  if (committee ? committee.members.includes(keyHash) : authority === keyHash) roles.push("authority");
   if (deal.params.locker === keyHash) roles.push("locker");
   return roles;
 }

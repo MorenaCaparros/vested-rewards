@@ -41,7 +41,8 @@ export function testkit() {
   }
 
   async function send(built: BuiltTx): Promise<string> {
-    await built.sign();
+    // A co-signed transaction arrives complete.
+    if (built.missing.length > 0) await built.sign();
     await built.submit();
     await waitForTx(provider, built.txHash);
     await wait(2000); // let the address index catch up

@@ -154,3 +154,47 @@ a { color: var(--accent); }
 .icon.tinted { stroke: url(#icon-g); }
 .tile { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; margin-bottom: 12px; background: var(--soft); border: 1px solid var(--line); }
 .road span .icon { stroke-width: 2.4; }
+
+fieldset { border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; margin: 0 0 16px; }
+legend { font-weight: 700; font-size: .9rem; padding: 0 6px; }
+.line { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.line input { flex: 1 1 180px; width: auto; }
+.road em { font-style: normal; text-align: center; max-width: 100%; overflow-wrap: anywhere; padding: 0 4px; }
+.criteria { font-size: .85rem; padding-left: 20px; }
+.signatures { margin: 12px 0; }
+.signatures input { margin: 8px 0; }
+
+/* Accessibility and everyday comfort. */
+button.primary, button.tab.active { background: #6d4af0; color: #fff; }
+.card.inheritance button.primary { background: #e29a2e; color: #231500; }
+@media (prefers-color-scheme: light) { :root { --ok: #0f7044; } }
+button, input, select { min-height: 44px; }
+.chips button { min-height: 36px; }
+button.link, summary { min-height: 32px; }
+.skip { position: absolute; left: 16px; top: -100px; background: var(--card); padding: 10px 16px; border-radius: 12px; z-index: 10; }
+.skip:focus { top: 12px; }
+input[aria-invalid] { border-color: var(--bad); }
+.field { margin-bottom: 6px; }
+.field > label { margin-bottom: 6px; }
+.field .line { margin-bottom: 0; }
+.help { margin: 4px 0 8px; font-size: .82rem; min-height: 1.3em; }
+.help.bad { color: var(--bad); }
+.help.ok { color: var(--ok); }
+.why { color: var(--muted); font-size: .85rem; margin: 8px 0 0; }
+.busy { display: flex; align-items: center; gap: 10px; }
+.busy::before { content: ""; width: 18px; height: 18px; flex: none; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 640px) {
+  header { flex-wrap: wrap; }
+  nav { width: 100%; }
+  nav button { flex: 1 1 auto; }
+  .card { padding: 18px; }
+  .row > button { flex: 1 1 100%; }
+  .road em { font-size: .68rem; }
+}
+
+.loading { display: flex; align-items: center; gap: 14px; margin: 14px 0; padding: 14px 18px; background: var(--soft); border-radius: 16px; color: var(--muted); }
+.hourglass { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--card); animation: turn 1.8s cubic-bezier(.7, 0, .3, 1) infinite; }
+.busy::before { display: none; }
+.busy .hourglass { width: 32px; height: 32px; flex: none; }
+@keyframes turn { 0%, 35% { transform: rotate(0); } 65%, 100% { transform: rotate(180deg); } }

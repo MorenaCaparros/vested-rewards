@@ -6,6 +6,7 @@ import { Celebration } from "./Celebration";
 import { DealTerms } from "./DealTerms";
 import { Gate } from "./Gate";
 import { Icon } from "./Icon";
+import { Loading } from "./Loading";
 import { Milestones } from "./Milestones";
 import { explorerUrl, probe, refreshFromChain, send, type Session } from "./lib/chain";
 import {
@@ -20,8 +21,10 @@ import {
   type Deal,
   type Role,
 } from "./lib/deal";
+import { friendly } from "./lib/friendly";
 import { registerAndLock } from "./lib/lock";
 import { Ring } from "./Ring";
+import { Signatures } from "./Signatures";
 import { durationText } from "./lib/terms";
 import { inTurn, readOrFail } from "./lib/reliable";
 
@@ -64,6 +67,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   const [readError, setReadError] = useState("");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [celebrate, setCelebrate] = useState("");
+  const [request, setRequest] = useState({ code: "", missing: 0 });
 
   const load = useCallback(async () => {
     if (!session) return;
@@ -120,7 +124,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
       await refresh();
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : JSON.stringify(err));
+      setError(friendly(err));
     } finally {
       setBusy("");
     }
@@ -151,6 +155,11 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
     if (done) setCelebrate(amount);
   };
 
+  const whyNot = !roles.includes("claimant") || !chain?.vestingUtxo || busy ? "" :
+    underfunded ? "No se puede cobrar: el acuerdo tiene menos fondos de los que dice." :
+    !gate?.open ? "Todavía no podés cobrar: el portón está cerrado." :
+    claimable === 0n ? "Ya cobraste todo lo liberado hasta ahora. Se libera más con el tiempo." : "";
+
   // What this wallet could do now, said once for the summary on top.
   let todo: string | null = null;
   if (chain?.vestingUtxo) {
@@ -176,8 +185,52 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   const update = (label: string, next: ConditionState) =>
     run(label, async () =>
       send(session!, await session!.rewards.updateCondition(
-        params, chain!.conditionUtxo!, next, { untilMs: Date.now() + 10 * 60_000 })),
+        params, chain!.conditionUtxo!, next, { untilMs: Date.now() + 10 * 60_000 },
+        committee ? [session!.keyHash] : undefined)),
     );
+
+  const { committee } = params;
+  const attested = chain?.condition?.kind === "attested" ? chain.condition.count : 0;
+  const nextMilestone = deal.milestones?.[attested];
+
+  /** Start an attestation that others still have to sign. */
+  const requestSignatures = async () => {
+    setError("");
+    setBusy("Preparando la atestiguación…");
+    try {
+      const others = committee!.members.filter((m) => m !== session!.keyHash);
+      const signers = [session!.keyHash, ...others.slice(0, committee!.threshold - 1)];
+      const built = await session!.rewards.updateCondition(
+        params, chain!.conditionUtxo!, { kind: "attested", count: attested + 1 },
+        { untilMs: Date.now() + 6 * 60 * 60_000 }, signers,
+      );
+      await built.sign();
+      setRequest({ code: built.partialTx, missing: built.missing.length });
+    } catch (err) {
+      setError(friendly(err));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  /** Check a code another verifier started, sign it, and send it if it is complete. */
+  const coSign = async (code: string) => {
+    setError("");
+    setBusy("Revisando el código…");
+    try {
+      const built = await session!.rewards.coSignAttestation(params, chain!.conditionUtxo!, code);
+      if (built.missing.length > 0) {
+        setRequest({ code: built.partialTx, missing: built.missing.length });
+        setBusy("");
+        return;
+      }
+      setRequest({ code: "", missing: 0 });
+      await run("Enviando…", () => send(session!, built));
+    } catch (err) {
+      setError(friendly(err));
+      setBusy("");
+    }
+  };
 
   const recover = () =>
     run("Recuperando…", async () =>
@@ -218,7 +271,9 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
           ) : (
           <p className="amount">
             <small>{roles.includes("claimant") ? "Podés cobrar ahora" : "Liberado por tiempo"}</small>
-            {ada(roles.includes("claimant") ? (gate?.open && !underfunded ? claimable : 0n) : vested)}
+            {session && !chain
+              ? "…"
+              : ada(roles.includes("claimant") ? (gate?.open && !underfunded ? claimable : 0n) : vested)}
           </p>
           )}
           <div className="stats">
@@ -241,7 +296,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
       {!session ? (
         <p>Conectá tu wallet para ver el estado en la cadena.</p>
       ) : !chain ? (
-        <p>{readError ? "" : "Consultando la cadena…"}</p>
+        readError ? null : <Loading text="Consultando la cadena…" />
       ) : (
         <>
           {gate && (
@@ -254,7 +309,8 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
             </div>
           )}
           {params.rule.kind === "milestones" && chain.condition?.kind === "attested" && (
-            <Milestones done={chain.condition.count} required={params.rule.required} />
+            <Milestones done={chain.condition.count} required={params.rule.required}
+              names={deal.milestones?.map((m) => m.name)} />
           )}
           <p className="muted">
             {chain.vestingUtxo
@@ -282,9 +338,11 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
             )}
             {roles.includes("authority") && chain.condition?.kind === "attested" && (
               <button disabled={!!busy}
-                onClick={() => update("Atestiguando…", {
-                  kind: "attested", count: (chain.condition as { count: number }).count + 1 })}>
-                Atestiguar un hito
+                onClick={() =>
+                  committee && committee.threshold > 1
+                    ? void requestSignatures()
+                    : void update("Atestiguando…", { kind: "attested", count: attested + 1 })}>
+                Atestiguar: {nextMilestone?.name ?? "un hito"}
               </button>
             )}
             {roles.includes("authority") && chain.condition?.kind === "heartbeat" && (
@@ -303,6 +361,16 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
               </button>
             )}
           </div>
+          {whyNot && <p className="why">{whyNot}</p>}
+          {committee && committee.threshold > 1 && roles.includes("authority") && (
+            <Signatures code={request.code} missing={request.missing} busy={!!busy} onSign={coSign} />
+          )}
+          {nextMilestone && (
+            <p className="muted">
+              Siguiente hito: <strong>{nextMilestone.name}</strong>
+              {nextMilestone.criteria && ` — ${nextMilestone.criteria}`}
+            </p>
+          )}
           {canFinish && pending && (
             <p className="muted">
               El bloqueo ya se envió y falta confirmarlo:{" "}
@@ -322,9 +390,16 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
       </details>
 
       {celebrate && <Celebration amount={celebrate} />}
-      {busy && <p>{busy} firmá en tu wallet y esperá la confirmación.</p>}
+      <div aria-live="polite">
+        {busy && (
+          <p className="busy">
+            <span className="hourglass"><Icon name="hourglass" /></span>
+            {busy} firmá en tu wallet y esperá la confirmación.
+          </p>
+        )}
+      </div>
       {message && <p><a href={message} target="_blank" rel="noreferrer">Ver la transacción</a></p>}
-      {error && <p className="alert">{error}</p>}
+      {error && <p className="alert" role="alert">{error}</p>}
       {readError && <p className="alert">{readError}</p>}
 
       <div className="row">

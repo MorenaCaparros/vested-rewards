@@ -86,6 +86,7 @@ export function App() {
   return (
     <main>
       <IconGradient />
+      <a className="skip" href="#contenido">Saltar al contenido</a>
       <header>
         <div className="brand">
           <Logo /> Vested Rewards
@@ -107,7 +108,7 @@ export function App() {
         </div>
       </header>
 
-      {error && <p className="alert">{error}</p>}
+      {error && <p className="alert" role="alert">{error}</p>}
 
       {provider === null && tab !== "demo" && tab !== "home" && (
         <section className="card">
@@ -132,21 +133,22 @@ export function App() {
         </section>
       )}
 
-      <nav>
-        <button className={tab === "home" ? "tab active" : "tab"} onClick={() => setTab("home")}>
+      <nav aria-label="Secciones">
+        <button aria-current={tab === "home" ? "page" : undefined} className={tab === "home" ? "tab active" : "tab"} onClick={() => setTab("home")}>
           Inicio
         </button>
-        <button className={tab === "deals" ? "tab active" : "tab"} onClick={() => setTab("deals")}>
+        <button aria-current={tab === "deals" ? "page" : undefined} className={tab === "deals" ? "tab active" : "tab"} onClick={() => setTab("deals")}>
           Mis acuerdos ({deals.length})
         </button>
-        <button className={tab === "create" ? "tab active" : "tab"} onClick={() => setTab("create")}>
+        <button aria-current={tab === "create" ? "page" : undefined} className={tab === "create" ? "tab active" : "tab"} onClick={() => setTab("create")}>
           Crear
         </button>
-        <button className={tab === "demo" ? "tab active" : "tab"} onClick={() => setTab("demo")}>
+        <button aria-current={tab === "demo" ? "page" : undefined} className={tab === "demo" ? "tab active" : "tab"} onClick={() => setTab("demo")}>
           Probar sin wallet
         </button>
       </nav>
 
+      <div id="contenido" tabIndex={-1}>
       {tab === "home" ? (
         <Landing wallets={session || !provider ? [] : wallets} onConnect={onConnect} onDemo={() => setTab("demo")} />
       ) : tab === "demo" ? (
@@ -174,6 +176,7 @@ export function App() {
           />
         ))
       )}
+      </div>
     </main>
   );
 }

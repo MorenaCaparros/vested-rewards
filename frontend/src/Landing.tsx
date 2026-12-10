@@ -11,7 +11,16 @@ type Props = {
 export function Landing({ wallets, onConnect, onDemo }: Props) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    const timer = setInterval(() => setOpen((o) => !o), 2600);
+    // A few turns and it stays open: nothing keeps moving next to the text.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setOpen(true);
+      return;
+    }
+    let turns = 0;
+    const timer = setInterval(() => {
+      setOpen((o) => !o);
+      if (++turns >= 3) clearInterval(timer);
+    }, 1400);
     return () => clearInterval(timer);
   }, []);
 

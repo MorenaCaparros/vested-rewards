@@ -29,6 +29,14 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 
 ## 10/12/2026
 
+### Hitos con nombre, varios verificadores y usabilidad
+Rediseño con íconos propios. Cada hito tiene nombre y criterio (viajan en el link; el contrato
+solo cuenta). Validador nuevo `committee` (m de n, un hito por vez), opcional: no cambió ninguna
+dirección anterior. Firma entre dos wallets probada en devnet. Contraste corregido, validación
+de direcciones mientras se escribe, errores explicados, reloj de arena al cargar.
+Aprendido: la devnet solo acepta validez muy cercana; el test usa 5 minutos y la app 6 horas.
+**Falta probar en preprod:** una campaña con comité (necesita dos o tres cuentas).
+
 ### Diseño, demo y clon limpio
 Portón animado, camino de hitos, festejo al cobrar, color por tipo y "Para hacer ahora".
 Pestaña **Probar sin wallet** (simulación). Diagramas en el README. Borradores del pitch en

@@ -111,7 +111,8 @@ export async function send(
   if ((await session.wallet.getNetworkId()) !== 0) {
     throw new Error("La wallet está en mainnet. Cambiala a preprod.");
   }
-  await built.sign();
+  // A co-signed attestation arrives with every signature already on it.
+  if (built.missing.length > 0) await built.sign();
   await built.submit();
   onSubmitted?.(built.txHash);
   const deadline = Date.now() + 5 * 60_000;

@@ -15,7 +15,12 @@ export function warningsFor({ params, terms }: Deal): Warning[] {
   if (terms.recoveryTime - terms.endTime < (terms.endTime - terms.startTime) / 10) {
     warnings.push("short-recovery-window");
   }
-  if (rule.kind === "milestones" && params.authority === params.locker) {
+  const { committee } = params;
+  // The funder alone can stop every attestation: the others cannot reach the minimum.
+  const funderBlocks = committee
+    ? committee.members.includes(params.locker) && committee.members.length - 1 < committee.threshold
+    : params.authority === params.locker;
+  if (rule.kind === "milestones" && funderBlocks) {
     warnings.push("verifier-is-funder");
   }
   return warnings;

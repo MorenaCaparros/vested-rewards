@@ -18,6 +18,8 @@ import {
   outputReference,
   referenceInput,
   resolveScriptHash,
+  deserializeAddress,
+  list,
   serializeData,
   serializeRewardAddress,
   spend,
@@ -74,6 +76,11 @@ export type VestedParams = {
   /** Key hash of whoever locked the funds and recovers the remainder. */
   locker: string;
   rule: Rule;
+  /**
+   * Several verifiers instead of one: `threshold` of `members` must sign each
+   * attestation. Only for milestone rules; `authority` is then unused on chain.
+   */
+  committee?: { members: string[]; threshold: number };
 };
 
 /** The vesting terms. Times are POSIX milliseconds. */
@@ -250,10 +257,13 @@ export class VestedRewards {
       "JSON",
     );
     const nftPolicyId = resolveScriptHash(nftScript, LANGUAGE_VERSION);
+    const { committee } = params;
     const conditionScript = applyParamsToScript(
-      code("condition.spend"),
+      code(committee ? "committee.spend" : "condition.spend"),
       [
-        builtinByteString(params.authority),
+        ...(committee
+          ? [list(committee.members.map(builtinByteString)), integer(committee.threshold)]
+          : [builtinByteString(params.authority)]),
         builtinByteString(nftPolicyId),
         builtinByteString(nftNameHex),
       ],
@@ -360,6 +370,8 @@ export class VestedRewards {
     conditionUtxo: UTxO,
     next: ConditionState,
     window: { untilMs: number; fromMs?: number },
+    /** For a committee: the members who are going to sign, this wallet first. */
+    signers: string[] = [params.authority],
   ): Promise<BuiltTx> => {
     const s = this.getScripts(params);
     return this.builder.build(
@@ -376,7 +388,7 @@ export class VestedRewards {
           datum: { type: "inline", data: conditionToData(next) },
           label: "condition-next",
         }),
-        guard.pubKey({ keyHash: params.authority }),
+        ...signers.map((keyHash) => guard.pubKey({ keyHash })),
         validity(
           window.fromMs === undefined
             ? { until: window.untilMs }
@@ -385,6 +397,54 @@ export class VestedRewards {
       ],
       { payer: this.wallet },
     );
+  };
+
+  /**
+   * Add this wallet's signature to a committee attestation another member
+   * started. Before signing, check that the signature can do nothing else: it spends this deal's condition,
+   * none of this wallet's funds and no other script, and it neither mints,
+   * certifies nor withdraws. The committee script itself only accepts the count
+   * going up by one.
+   */
+  coSignAttestation = async (
+    params: VestedParams,
+    conditionUtxo: UTxO,
+    txCbor: string,
+  ): Promise<BuiltTx> => {
+    const refuse = (why: string): never => {
+      throw new Error(`Refusing to sign: ${why}.`);
+    };
+    if (!params.committee) refuse("this deal has a single verifier");
+    const built = await this.builder.fromCbor(txCbor.trim());
+    const { body } = built.prototype;
+    if (body.mint || body.certs?.length || body.withdrawals || body.voting_procedures?.length ||
+      body.voting_proposals?.length || body.donation) {
+      refuse("it does more than attest");
+    }
+    const ref = (txHash: string, index: number) => `${txHash}#${index}`;
+    const mine = new Set(
+      (await this.builder.readPayer(this.wallet)).utxos.map((u) => ref(u.txHash, u.outputIndex)),
+    );
+    const condition = ref(conditionUtxo.input.txHash, conditionUtxo.input.outputIndex);
+    let spendsCondition = false;
+    for (const input of [...body.inputs, ...(body.collateral ?? [])]) {
+      const id = ref(input.transaction_id, input.index);
+      if (mine.has(id)) refuse("it spends funds from your wallet");
+      if (id === condition) {
+        spendsCondition = true;
+        continue;
+      }
+      const utxo = (await this.provider.fetchUTxOs(input.transaction_id, input.index))[0];
+      if (!utxo || !deserializeAddress(utxo.output.address).pubKeyHash) {
+        refuse("it spends another contract's funds");
+      }
+    }
+    if (!spendsCondition) refuse("it is not for the current state of this deal");
+    // A transaction read from CBOR has no payer: say which wallet signs.
+    // Both kinds of wallet this class takes can sign; Mesh's types only say so
+    // for one of them.
+    await built.sign({ signers: this.wallet as never });
+    return built;
   };
 
   /**

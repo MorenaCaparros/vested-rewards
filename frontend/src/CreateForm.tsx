@@ -1,8 +1,13 @@
 import { useState, type FormEvent } from "react";
 
 import { explorerUrl, keyHashOf, send, type Session } from "./lib/chain";
-import { creating, dealId, encodeDeal, setPendingLock, type Deal, type Template } from "./lib/deal";
+import {
+  creating, dealId, encodeDeal, MAX_MILESTONES, MAX_VERIFIERS, setPendingLock,
+  type Deal, type Template,
+} from "./lib/deal";
 import { registerAndLock } from "./lib/lock";
+import { AddressInput } from "./AddressInput";
+import { friendly } from "./lib/friendly";
 import { Timeline } from "./Timeline";
 
 const MINUTE = 60_000;
@@ -30,11 +35,13 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
   const [template, setTemplate] = useState<Template>("campaign");
   const [title, setTitle] = useState("");
   const [claimant, setClaimant] = useState("");
-  const [authority, setAuthority] = useState("");
+  // One verifier, or several of whom `threshold` have to sign.
+  const [verifiers, setVerifiers] = useState([""]);
+  const [threshold, setThreshold] = useState("2");
   const [ada, setAda] = useState("100");
   const [duration, setDuration] = useState("30");
   const [unit, setUnit] = useState<Unit>("minutos");
-  const [required, setRequired] = useState("1");
+  const [milestones, setMilestones] = useState([{ name: "", criteria: "" }]);
   const [grace, setGrace] = useState("10");
   const [progress, setProgress] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -59,19 +66,29 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
         throw new Error("El plazo sin señales tiene que ser menor que la duración.");
       }
 
+      const members = campaign ? verifiers.map(keyHashOf) : [];
+      if (new Set(members).size !== members.length) throw new Error("Hay un verificador repetido.");
+      const needed = Math.min(Number(threshold), members.length);
+      const named = milestones.map((m, i) => ({
+        name: m.name.trim() || `Hito ${i + 1}`,
+        criteria: m.criteria.trim(),
+      }));
+
       const seed = await session.rewards.selectSeed();
       const now = Date.now();
       const deal: Deal = {
+        ...(campaign && { milestones: named }),
         title: title.trim() || TEMPLATES[template].name,
         template,
         params: {
           seed,
           nftName: campaign ? "milestones" : "checkin",
-          authority: campaign ? keyHashOf(authority) : session.keyHash,
+          authority: campaign ? members[0]! : session.keyHash,
+          ...(members.length > 1 && { committee: { members, threshold: needed } }),
           claimant: keyHashOf(claimant),
           locker: session.keyHash,
           rule: campaign
-            ? { kind: "milestones", required: Number(required) }
+            ? { kind: "milestones", required: named.length }
             : { kind: "inactivity", graceMs: Number(grace) * UNITS[unit] },
         },
         terms: {
@@ -106,7 +123,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
         ?.writeText(`${location.origin}${location.pathname}#d=${encodeDeal(deal)}`)
         .catch(() => undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : JSON.stringify(err));
+      setError(friendly(err));
     } finally {
       creating.delete(inProgress);
       setBusy(false);
@@ -134,15 +151,39 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80}
           placeholder={campaign ? "Beca de formación 2027" : "Para mi hija"} />
       </label>
-      <label>
-        {campaign ? "Dirección del participante" : "Dirección de tu heredero"}
-        <input value={claimant} onChange={(e) => setClaimant(e.target.value)} required placeholder="addr_test1…" />
-      </label>
+      <AddressInput label={campaign ? "Dirección del participante" : "Dirección de tu heredero"}
+        value={claimant} onChange={setClaimant} />
       {campaign && (
-        <label>
-          Dirección del verificador (quien atestigua los hitos)
-          <input value={authority} onChange={(e) => setAuthority(e.target.value)} required placeholder="addr_test1…" />
-        </label>
+        <fieldset>
+          <legend>Quién atestigua los hitos</legend>
+          {verifiers.map((value, i) => (
+            <div key={i}>
+              <AddressInput label={verifiers.length > 1 ? `Verificador ${i + 1}` : "Dirección del verificador"}
+                value={value} mine={session?.address}
+                onChange={(next) => setVerifiers(verifiers.map((v, j) => (j === i ? next : v)))} />
+              {verifiers.length > 1 && (
+                <button type="button" className="link" onClick={() => setVerifiers(verifiers.filter((_, j) => j !== i))}>
+                  Quitar verificador {i + 1}
+                </button>
+              )}
+            </div>
+          ))}
+          {verifiers.length < MAX_VERIFIERS && (
+            <button type="button" className="link" onClick={() => setVerifiers([...verifiers, ""])}>
+              + Sumar otro verificador (opcional)
+            </button>
+          )}
+          {verifiers.length > 1 && (
+            <label>
+              Firmas necesarias para cada hito
+              <select value={Math.min(Number(threshold), verifiers.length)} onChange={(e) => setThreshold(e.target.value)}>
+                {verifiers.map((_, i) => (
+                  <option key={i} value={i + 1}>{i + 1} de {verifiers.length}</option>
+                ))}
+              </select>
+            </label>
+          )}
+        </fieldset>
       )}
       <div className="row">
         <label>
@@ -172,10 +213,30 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
         )}
       </div>
       {campaign ? (
-        <label>
-          Hitos necesarios para cobrar
-          <input type="number" min="1" value={required} onChange={(e) => setRequired(e.target.value)} required />
-        </label>
+        <fieldset>
+          <legend>Hitos a cumplir para poder cobrar</legend>
+          {milestones.map((m, i) => {
+            const change = (part: Partial<typeof m>) =>
+              setMilestones(milestones.map((old, j) => (j === i ? { ...old, ...part } : old)));
+            return (
+              <div className="line" key={i}>
+                <input value={m.name} maxLength={60} placeholder={`Hito ${i + 1}: nombre`} aria-label={`Nombre del hito ${i + 1}`}
+                  onChange={(e) => change({ name: e.target.value })} />
+                <input value={m.criteria} maxLength={240} placeholder="Qué hay que entregar" aria-label={`Criterio del hito ${i + 1}`}
+                  onChange={(e) => change({ criteria: e.target.value })} />
+                {milestones.length > 1 && (
+                  <button type="button" aria-label={`Quitar hito ${i + 1}`}
+                    onClick={() => setMilestones(milestones.filter((_, j) => j !== i))}>Quitar</button>
+                )}
+              </div>
+            );
+          })}
+          {milestones.length < MAX_MILESTONES && (
+            <button type="button" className="link" onClick={() => setMilestones([...milestones, { name: "", criteria: "" }])}>
+              + Agregar hito
+            </button>
+          )}
+        </fieldset>
       ) : (
         <label>
           Se abre si no das señales durante ({unit})
@@ -196,9 +257,9 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
         configurado.
       </p>
 
-      {error && <p className="alert">{error}</p>}
+      {error && <p className="alert" role="alert">{error}</p>}
       {progress.length > 0 && (
-        <ul className="progress">
+        <ul className="progress" aria-live="polite">
           {progress.map((line) => (
             <li key={line}>{line}</li>
           ))}

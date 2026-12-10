@@ -51,6 +51,10 @@ flowchart LR
     T -->|unvested remainder| V
 ```
 
+A campaign can name several verifiers and require a minimum of their signatures
+for each milestone (the `committee` validator). Milestones carry a name and what
+has to be delivered, shown before anyone accepts the deal.
+
 The same gate serves both uses; only the rule it is parameterised with changes:
 
 ```mermaid

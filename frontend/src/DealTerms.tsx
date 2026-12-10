@@ -22,7 +22,18 @@ export function DealTerms({ deal, keyHash }: { deal: Deal; keyHash?: string }) {
         <dt>{campaign ? "Cobra (participante)" : "Cobra (heredero)"}</dt>
         <dd>{party(params.claimant)}</dd>
         <dt>{campaign ? "Verifica los hitos" : "Da señales de vida"}</dt>
-        <dd>{party(params.authority)}</dd>
+        <dd>
+          {params.committee ? (
+            <>
+              Cada hito necesita {params.committee.threshold} de estas {params.committee.members.length} firmas:
+              {params.committee.members.map((member) => (
+                <div key={member}>{party(member)}</div>
+              ))}
+            </>
+          ) : (
+            party(params.authority)
+          )}
+        </dd>
         <dt>Financia y recupera</dt>
         <dd>{party(params.locker)}</dd>
         <dt>Condición</dt>
@@ -38,6 +49,19 @@ export function DealTerms({ deal, keyHash }: { deal: Deal; keyHash?: string }) {
         <dt>Lo no cobrado se puede recuperar desde</dt>
         <dd>{date(terms.recoveryTime)}</dd>
       </dl>
+      {deal.milestones && (
+        <>
+          <ol className="criteria">
+            {deal.milestones.map((m, i) => (
+              <li key={i}>
+                <strong>{m.name}</strong>
+                {m.criteria && <span> — {m.criteria}</span>}
+              </li>
+            ))}
+          </ol>
+          <p className="muted">Los criterios los escribió quien creó el acuerdo; el contrato solo cuenta hitos.</p>
+        </>
+      )}
       {warningsFor(deal).map((warning) => (
         <p className="alert" key={warning}>
           {WARNING_TEXT[warning]}

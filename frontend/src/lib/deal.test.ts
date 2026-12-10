@@ -112,3 +112,35 @@ describe("saved deals", () => {
     expect(storage.getItem("vested-rewards.deals")).toContain("roto");
   });
 });
+
+describe("milestones and committees in a link", () => {
+  const members = ["11".repeat(28), "44".repeat(28), "55".repeat(28)];
+  const rich: Deal = {
+    ...deal,
+    params: { ...deal.params, committee: { members, threshold: 2 } },
+    milestones: [
+      { name: "Módulo 1", criteria: "Entregar el repo" },
+      { name: "Demo", criteria: "" },
+    ],
+  };
+
+  it("round-trip", () => {
+    expect(decodeDeal(encodeDeal(rich))).toEqual(rich);
+  });
+
+  it("refuse descriptions that do not match the rule", () => {
+    expect(() => decodeDeal(encodeDeal({ ...rich, milestones: [rich.milestones![0]!] }))).toThrow();
+  });
+
+  it("refuse an impossible or padded committee", () => {
+    const withCommittee = (list: string[], threshold: number) =>
+      encodeDeal({ ...rich, params: { ...rich.params, committee: { members: list, threshold } } });
+    expect(() => decodeDeal(withCommittee(members, 4))).toThrow();
+    expect(() => decodeDeal(withCommittee(members, 0))).toThrow();
+    expect(() => decodeDeal(withCommittee([members[0]!, members[0]!], 1))).toThrow();
+  });
+
+  it("make every member a verifier", () => {
+    expect(rolesOf(rich, "55".repeat(28))).toEqual(["authority"]);
+  });
+});

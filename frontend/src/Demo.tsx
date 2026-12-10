@@ -67,7 +67,8 @@ export function Demo() {
           </p>
         </div>
         {s.rule.kind === "milestones" && s.condition.kind === "attested" && (
-          <Milestones done={s.condition.count} required={s.rule.required} />
+          <Milestones done={s.condition.count} required={s.rule.required}
+            names={["Primer módulo", "Proyecto", "Presentación"]} />
         )}
 
         <p className="muted">
