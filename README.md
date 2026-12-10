@@ -39,6 +39,34 @@ Whatever is not claimed returns to whoever funded it after the recovery time.
 The full specification, with invariants and known limits, is in
 [`spec/gate.md`](spec/gate.md).
 
+```mermaid
+flowchart LR
+    A[Authority<br/>verifier or owner] -->|attests or checks in| C[(Condition UTxO<br/>NFT + state)]
+    F[Funder] -->|locks| V[(Vesting UTxO<br/>contracts-library)]
+    H[Claimant] -->|claims| T{{Claim transaction}}
+    V -->|spent by| T
+    C -.->|read as reference input| G[Gate<br/>withdraw-0]
+    G -->|approves or refuses| T
+    T -->|vested amount| H
+    T -->|unvested remainder| V
+```
+
+The same gate serves both uses; only the rule it is parameterised with changes:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    state "Campaign" as campaign {
+        [*] --> Closed
+        Closed --> Open: enough milestones attested
+    }
+    state "Inheritance" as inheritance {
+        [*] --> Quiet
+        Quiet --> Claimable: no check-in for the grace period
+        Claimable --> Quiet: owner checks in
+    }
+```
+
 ## Run the app (preprod)
 
 Requirements: [`just`](https://just.systems), [Aiken](https://aiken-lang.org) 1.1.24,
