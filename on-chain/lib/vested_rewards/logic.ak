@@ -2,8 +2,9 @@
 //// Kept out of the validators so every rule can be tested on its own.
 
 use aiken/collection/list
-use aiken/crypto.{VerificationKeyHash}
+use aiken/crypto.{ScriptHash, VerificationKeyHash}
 use aiken/interval.{Finite}
+use cardano/address.{Script}
 use cardano/assets.{AssetName, PolicyId, quantity_of}
 use cardano/transaction.{InlineDatum, Input, Transaction}
 use vested_rewards/types.{
@@ -22,10 +23,16 @@ pub fn rule_satisfied(rule: Rule, condition: Condition, now: Int) -> Bool {
 }
 
 /// Reads the condition from the single reference input that carries the NFT.
-/// Zero or several such inputs, a missing inline datum, or a datum that is not
-/// a `Condition` all abort the transaction.
+/// Zero or several such inputs, an input outside the `condition` script, a
+/// missing inline datum, or a datum that is not a `Condition` all abort the
+/// transaction.
+///
+/// The address check matters: the minting policy does not say where the NFT
+/// goes, and only the `condition` script guarantees that nobody but the
+/// authority writes the datum.
 pub fn read_condition(
   reference_inputs: List<Input>,
+  condition_hash: ScriptHash,
   nft_policy: PolicyId,
   nft_name: AssetName,
 ) -> Condition {
@@ -33,6 +40,7 @@ pub fn read_condition(
     reference_inputs,
     fn(input) { quantity_of(input.output.value, nft_policy, nft_name) == 1 },
   )
+  expect input.output.address.payment_credential == Script(condition_hash)
   expect InlineDatum(data) = input.output.datum
   expect condition: Condition = data
   condition
@@ -43,6 +51,7 @@ pub fn read_condition(
 /// never be backdated: the real inclusion time is at or after it.
 pub fn gate_satisfied(
   claimant: VerificationKeyHash,
+  condition_hash: ScriptHash,
   nft_policy: PolicyId,
   nft_name: AssetName,
   rule: Rule,
@@ -50,13 +59,19 @@ pub fn gate_satisfied(
 ) -> Bool {
   let Transaction { reference_inputs, extra_signatories, validity_range, .. } = tx
   expect Finite(now) = validity_range.lower_bound.bound_type
-  let condition = read_condition(reference_inputs, nft_policy, nft_name)
+  let condition = read_condition(
+    reference_inputs,
+    condition_hash,
+    nft_policy,
+    nft_name,
+  )
   list.has(extra_signatories, claimant) && rule_satisfied(rule, condition, now)
 }
 
 /// A condition only moves forward and keeps its kind. A check-in cannot be
-/// dated after the upper bound of the update transaction, so nobody can park
-/// the heartbeat in the future to block the heirs.
+/// dated after the upper bound of the update transaction. The authority picks
+/// that bound, so this limits how far ahead a heartbeat can be set to what the
+/// ledger accepts as a validity range, not to the present.
 pub fn update_valid(old: Condition, new: Condition, upper: Int) -> Bool {
   when (old, new) is {
     (Attested { count: before }, Attested { count: after }) -> after >= before

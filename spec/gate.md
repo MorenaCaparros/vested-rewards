@@ -31,12 +31,12 @@ The library vesting has a single, fixed rule: the beneficiary can claim what has
 
 ### `gate` (withdraw, publish)
 
-Parameters: `claimant`, `nft_policy`, `nft_name`, `rule`. They are baked into the script hash, so each campaign or inheritance has its own gate and the rule cannot change after the vesting is locked.
+Parameters: `claimant`, `condition_hash` (the hash of this deal's `condition` script), `nft_policy`, `nft_name`, `rule`. They are baked into the script hash, so each campaign or inheritance has its own gate and the rule cannot change after the vesting is locked.
 
 `withdraw` approves when all of these hold:
 
 1. `claimant` signed the transaction.
-2. Exactly one reference input carries the condition NFT, and it has an inline datum that decodes as a `Condition`.
+2. Exactly one reference input carries the condition NFT, it sits at the `condition_hash` script, and it has an inline datum that decodes as a `Condition`.
 3. The rule holds against that condition at `now`:
    - `Milestones { required }` with `Attested { count }`: `count >= required`.
    - `Inactivity { grace_ms }` with `Heartbeat { last_checkin }`: `now > last_checkin + grace_ms` (strictly after).
@@ -54,7 +54,7 @@ Parameters: `authority`, `nft_policy`, `nft_name`. A spend is accepted when:
 2. The input carries the NFT, and there is exactly one output at the same address, carrying the NFT, with an inline datum that decodes as a `Condition` and no reference script.
 3. The update only moves forward and keeps its kind:
    - `Attested`: `count` does not decrease.
-   - `Heartbeat`: `last_checkin` does not decrease and is not later than the upper bound of the update transaction, so nobody can park the heartbeat in the future.
+   - `Heartbeat`: `last_checkin` does not decrease and is not later than the upper bound of the update transaction.
 
 There is no path that spends the condition without continuing it, so the NFT never leaves.
 
@@ -74,7 +74,7 @@ Parameters: `utxo_ref`, `token_name`. Mints exactly one token named `token_name`
 ## Invariants
 
 - A claim never goes through without the claimant's signature.
-- A claim never goes through while the rule is not met, and a stale or fake condition cannot help: only the UTxO carrying the NFT counts, and the NFT is minted once.
+- A claim never goes through while the rule is not met, and a stale or fake condition cannot help: only the UTxO that carries the NFT **and** sits at the `condition` script counts, and the NFT is minted once. The address check is needed because `condition_nft` does not restrict where the NFT goes: without it, whoever minted it could keep it in a wallet and write any datum.
 - The condition never moves backwards and never changes kind.
 - The condition NFT never leaves the `condition` script.
 - The gate's rule is part of its hash, so it cannot be changed after locking.
@@ -83,5 +83,8 @@ Parameters: `utxo_ref`, `token_name`. Mints exactly one token named `token_name`
 
 - **No early forfeiture.** The library vesting only lets the locker recover the remainder after `recovery_time`, which must be after the end of the vesting. Missing a milestone therefore stops further claims immediately, but the unclaimed funds only return to the locker at `recovery_time`.
 - **Trust in the authority.** The campaign owner chooses the verifier, and the inheritance owner is their own authority. A claimant should check who the authority is before accepting a reward.
+- **The initial condition is not validated.** Whoever creates the deal chooses it; a claimant should look at it before relying on the deal.
+- **A check-in can be dated somewhat ahead.** The authority chooses the upper bound of its own transaction, so it can push the heartbeat as far forward as the ledger accepts a validity bound (we understand about a day and a half; not tested). It only delays the heir.
+- **Anyone can lock funds that name a gate.** The app only shows vesting UTxOs whose whole datum matches the deal.
 - **A condition UTxO is permanent.** Its few ADA stay locked for good.
 - The contracts-library is a pre-release and has not been audited.

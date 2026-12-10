@@ -58,7 +58,14 @@ fn claim_tx(
 }
 
 fn passes(rule: Rule, tx: Transaction) -> Bool {
-  logic.gate_satisfied(claimant, nft_policy, nft_name, rule, tx)
+  logic.gate_satisfied(
+    claimant,
+    condition_script,
+    nft_policy,
+    nft_name,
+    rule,
+    tx,
+  )
 }
 
 // ------------------------- milestones (rewards campaign) ----------------------
@@ -188,6 +195,30 @@ test two_inputs_carrying_the_nft_are_refused() fail {
       condition_input(Attested { count: 1 }, 0, True),
       condition_input(Attested { count: 9 }, 1, True),
     ],
+  }
+  passes(Milestones { required: 1 }, tx)
+}
+
+fn condition_held_at(holder: address.Address) -> Input {
+  let real = condition_input(Attested { count: 99 }, 0, True)
+  Input { ..real, output: Output { ..real.output, address: holder } }
+}
+
+test condition_held_by_a_wallet_is_refused() fail {
+  // Whoever mints the NFT can keep it and write any datum: never trust it there.
+  let tx = Transaction {
+    ..claim_tx(Attested { count: 99 }, [claimant], 1),
+    reference_inputs: [
+      condition_held_at(address.from_verification_key(claimant)),
+    ],
+  }
+  passes(Milestones { required: 1 }, tx)
+}
+
+test condition_held_by_another_script_is_refused() fail {
+  let tx = Transaction {
+    ..claim_tx(Attested { count: 99 }, [claimant], 1),
+    reference_inputs: [condition_held_at(address.from_script(other_key))],
   }
   passes(Milestones { required: 1 }, tx)
 }

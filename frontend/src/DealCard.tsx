@@ -57,7 +57,7 @@ export function DealCard({ deal, session, onRemove }: Props) {
         return found ? [found] : [];
       }, probe(session.provider, scripts.conditionAddress));
       const [vestingUtxo] = await readOrFail(
-        () => session.rewards.findVestingUtxos(deal.params),
+        () => session.rewards.findVestingUtxos(deal.params, deal.terms),
         probe(session.provider, scripts.vestingAddress),
       );
       setChain({

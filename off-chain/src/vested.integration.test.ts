@@ -93,9 +93,10 @@ async function poll<T>(
   async function vestingUtxo(
     rewards: VestedRewards,
     params: VestedParams,
+    terms: VestingTerms,
   ): Promise<UTxO> {
     const found = await poll(
-      () => rewards.findVestingUtxos(params),
+      () => rewards.findVestingUtxos(params, terms),
       (u) => u.length > 0,
     );
     return found[0]!;
@@ -133,7 +134,7 @@ async function poll<T>(
     };
     await send(await owner.rewards.lock(params, terms), scripts.vestingAddress);
 
-    const locked = await vestingUtxo(participant.rewards, params);
+    const locked = await vestingUtxo(participant.rewards, params, terms);
     const condition0 = await participant.rewards.findConditionUtxo(params);
     expect(condition0, "the condition UTxO should exist").toBeDefined();
     await wait(20_000); // let some of it vest
@@ -170,7 +171,7 @@ async function poll<T>(
     // transaction can be built (it names the participant as required signer),
     // but the network refuses it: the participant's signature is missing.
     const stranger = await actor("stranger");
-    const rest = await vestingUtxo(participant.rewards, params);
+    const rest = await vestingUtxo(participant.rewards, params, terms);
     await expect(
       (async () => {
         const attempt = await stranger.rewards.claim(
@@ -219,7 +220,7 @@ async function poll<T>(
     };
     await send(await owner.rewards.lock(params, terms), scripts.vestingAddress);
 
-    const locked = await vestingUtxo(heir.rewards, params);
+    const locked = await vestingUtxo(heir.rewards, params, terms);
     const condition0 = (await heir.rewards.findConditionUtxo(params))!;
 
     // The owner checked in a moment ago: the heir has to wait.
@@ -247,7 +248,7 @@ async function poll<T>(
       () => heir.rewards.findConditionUtxo(params),
       (u) => u !== undefined && u.input.txHash !== condition0.input.txHash,
     );
-    const rest = await vestingUtxo(heir.rewards, params);
+    const rest = await vestingUtxo(heir.rewards, params, terms);
     await expect(
       heir.rewards.claim(params, terms, rest, condition1!, Date.now() - 2_000),
     ).rejects.toThrow();

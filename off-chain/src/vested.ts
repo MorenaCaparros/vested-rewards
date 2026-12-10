@@ -18,6 +18,7 @@ import {
   outputReference,
   referenceInput,
   resolveScriptHash,
+  serializeData,
   serializeRewardAddress,
   spend,
   stringToHex,
@@ -30,6 +31,7 @@ import {
   cancelParts,
   claimParts,
   lockParts,
+  vestingDatumToData,
   vestingScriptAddress,
   type VestingDatum,
 } from "@contracts-library/meshjs";
@@ -143,6 +145,36 @@ export function vestingDatumFor(
   };
 }
 
+/** Plutus data of a datum in a comparable form, whatever its CBOR encoding. */
+const normalized = (cbor: string) =>
+  JSON.stringify(deserializeDatum(cbor), (_key, value) =>
+    typeof value === "bigint" ? value.toString() : value,
+  );
+
+const lovelaceOf = (utxo: UTxO) =>
+  BigInt(utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0");
+
+/**
+ * The vesting UTxOs of one deal. Anyone can lock funds that name a gate, so the
+ * whole datum has to match. Among exact copies, the largest one that does not
+ * exceed the deal's total comes first, so a dust copy cannot take its place.
+ */
+export function matchVestingUtxos(utxos: UTxO[], datum: VestingDatum): UTxO[] {
+  const expected = normalized(serializeData(vestingDatumToData(datum)));
+  const total = datum.vesting[0]!.total;
+  const matches = (utxo: UTxO) => {
+    try {
+      return normalized(utxo.output.plutusData ?? "") === expected;
+    } catch {
+      return false;
+    }
+  };
+  const rank = (utxo: UTxO) => (lovelaceOf(utxo) <= total ? 0 : 1);
+  return utxos
+    .filter(matches)
+    .sort((a, b) => rank(a) - rank(b) || Number(lovelaceOf(b) - lovelaceOf(a)));
+}
+
 export type VestedProvider = IFetcher & ISubmitter;
 
 export type VestedRewardsInput = {
@@ -207,10 +239,12 @@ export class VestedRewards {
       ],
       "JSON",
     );
+    const conditionHash = resolveScriptHash(conditionScript, LANGUAGE_VERSION);
     const gateScript = applyParamsToScript(
       code("gate.withdraw"),
       [
         builtinByteString(params.claimant),
+        builtinByteString(conditionHash),
         builtinByteString(nftPolicyId),
         builtinByteString(nftNameHex),
         ruleToJson(params.rule),
@@ -383,10 +417,10 @@ export class VestedRewards {
     return utxos.find((u) => u.output.plutusData !== undefined);
   };
 
-  /** The vesting UTxOs that name this gate as beneficiary. */
-  findVestingUtxos = async (params: VestedParams): Promise<UTxO[]> => {
+  /** The vesting UTxOs of this deal (see {@link matchVestingUtxos}). */
+  findVestingUtxos = async (params: VestedParams, terms: VestingTerms): Promise<UTxO[]> => {
     const s = this.getScripts(params);
     const utxos = await this.provider.fetchAddressUTxOs(s.vestingAddress);
-    return utxos.filter((u) => (u.output.plutusData ?? "").includes(s.gateHash));
+    return matchVestingUtxos(utxos, vestingDatumFor(params, s, terms));
   };
 }

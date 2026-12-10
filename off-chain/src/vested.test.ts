@@ -1,7 +1,14 @@
 import { serializeData, type UTxO } from "@meshsdk/core";
 import { describe, expect, it } from "vitest";
 
-import { conditionFromUtxo, conditionToData, type ConditionState } from "./vested.js";
+import { vestingDatumToData, type VestingDatum } from "@contracts-library/meshjs";
+
+import {
+  conditionFromUtxo,
+  conditionToData,
+  matchVestingUtxos,
+  type ConditionState,
+} from "./vested.js";
 
 const utxoHolding = (state: ConditionState): UTxO => ({
   input: { txHash: "00".repeat(32), outputIndex: 0 },
@@ -15,5 +22,43 @@ describe("condition datum", () => {
     { kind: "heartbeat", lastCheckin: 1_796_914_840_000 },
   ])("reads back $kind", (state) => {
     expect(conditionFromUtxo(utxoHolding(state))).toEqual(state);
+  });
+});
+
+describe("picking a deal's vesting", () => {
+  const datum: VestingDatum = {
+    beneficiary: { kind: "script", hash: "11".repeat(28) },
+    locker: { kind: "key", hash: "22".repeat(28) },
+    vesting: [{ policyId: "", assetName: "", total: 20_000_000n }],
+    startTime: 1_000,
+    endTime: 2_000,
+    recoveryTime: 3_000,
+  };
+  const holding = (d: VestingDatum, lovelace: string): UTxO => ({
+    input: { txHash: "00".repeat(32), outputIndex: 0 },
+    output: {
+      address: "",
+      amount: [{ unit: "lovelace", quantity: lovelace }],
+      plutusData: serializeData(vestingDatumToData(d)),
+    },
+  });
+
+  it("ignores funds that only name the same gate", () => {
+    const planted = holding({ ...datum, recoveryTime: 9_999 }, "1000000");
+    const real = holding(datum, "20000000");
+    expect(matchVestingUtxos([planted, real], datum)).toEqual([real]);
+  });
+
+  it("prefers the real funds over a dust copy of the datum", () => {
+    const dust = holding(datum, "1000000");
+    const real = holding(datum, "13000000");
+    const bigger = holding(datum, "50000000");
+    expect(matchVestingUtxos([dust, bigger, real], datum)).toEqual([real, dust, bigger]);
+  });
+
+  it("skips UTxOs without a readable datum", () => {
+    const bare = holding(datum, "1000000");
+    delete bare.output.plutusData;
+    expect(matchVestingUtxos([bare], datum)).toEqual([]);
   });
 });

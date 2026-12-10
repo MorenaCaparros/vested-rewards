@@ -3,7 +3,7 @@
 //// this script also runs in the same transaction, and this script only approves
 //// when the claimant signs and the rule holds. See `spec/gate.md`.
 
-use aiken/crypto.{VerificationKeyHash}
+use aiken/crypto.{ScriptHash, VerificationKeyHash}
 use cardano/address.{Credential}
 use cardano/assets.{AssetName, PolicyId}
 use cardano/certificate.{Certificate}
@@ -14,12 +14,20 @@ use vested_rewards/types.{Rule}
 
 validator gate(
   claimant: VerificationKeyHash,
+  condition_hash: ScriptHash,
   nft_policy: PolicyId,
   nft_name: AssetName,
   rule: Rule,
 ) {
   withdraw(_redeemer: Data, _account: Credential, self: Transaction) {
-    logic.gate_satisfied(claimant, nft_policy, nft_name, rule, self)
+    logic.gate_satisfied(
+      claimant,
+      condition_hash,
+      nft_policy,
+      nft_name,
+      rule,
+      self,
+    )
   }
 
   // Registering the stake credential is what makes the withdraw-0 possible.
