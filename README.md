@@ -86,6 +86,9 @@ If the provider rate-limits, add `VITE_DATA_PROVIDER=koios` to switch to Koios,
 which needs no token. Its requests go through the app's own server, because Koios
 does not allow direct calls from a browser. The preprod runs below used Koios.
 
+The **Probar sin wallet** tab simulates both uses with a time slider, with no
+wallet or provider key. It does not touch the chain.
+
 The app has no server. A deal travels as an invite link, which carries public data
 only, and is remembered in the browser.
 

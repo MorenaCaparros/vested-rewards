@@ -1,7 +1,7 @@
 const COLORS = ["#ffb020", "#ff5d8f", "#7c5cff", "#22c3a6", "#3b82f6"];
 
 /** Coins and confetti for a claim that went through. */
-export function Celebration({ amount }: { amount: string }) {
+export function Celebration({ amount, note = "¡Cobrado! Ya está en tu wallet." }: { amount: string; note?: string }) {
   return (
     <div className="celebration" role="status">
       <div className="confetti" aria-hidden="true">
@@ -18,7 +18,7 @@ export function Celebration({ amount }: { amount: string }) {
         ))}
       </div>
       <strong>+{amount}</strong>
-      <span>¡Cobrado! Ya está en tu wallet.</span>
+      <span>{note}</span>
     </div>
   );
 }

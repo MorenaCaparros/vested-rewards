@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CreateForm } from "./CreateForm";
 import { DealCard } from "./DealCard";
 import { DealTerms } from "./DealTerms";
+import { Demo } from "./Demo";
 import { connect, createProvider, NETWORK, type Session } from "./lib/chain";
 import { conflictingDeal, decodeDeal, dealId, loadDeals, removeDeal, saveDeal, type Deal } from "./lib/deal";
 
@@ -24,7 +25,7 @@ export function App() {
   const [wallets, setWallets] = useState<{ id: string; name: string }[]>([]);
   const [deals, setDeals] = useState<Deal[]>(() => loadDeals());
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<"deals" | "create">("deals");
+  const [tab, setTab] = useState<"deals" | "create" | "demo">("deals");
   // A link someone sent: shown in full, and saved only if accepted.
   const [invite, setInvite] = useState<Deal | null>(null);
   const [todos, setTodos] = useState<Record<string, string>>({});
@@ -164,9 +165,14 @@ export function App() {
         <button className={tab === "create" ? "tab active" : "tab"} onClick={() => setTab("create")}>
           Crear
         </button>
+        <button className={tab === "demo" ? "tab active" : "tab"} onClick={() => setTab("demo")}>
+          Probar sin wallet
+        </button>
       </nav>
 
-      {tab === "create" ? (
+      {tab === "demo" ? (
+        <Demo />
+      ) : tab === "create" ? (
         <CreateForm
           session={session}
           onCreated={(deal) => setDeals(saveDeal(deal))}
