@@ -29,6 +29,13 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 
 ## 10/12/2026
 
+### Diseño, demo y clon limpio
+Portón animado, camino de hitos, festejo al cobrar, color por tipo y "Para hacer ahora".
+Pestaña **Probar sin wallet** (simulación). Diagramas en el README. Borradores del pitch en
+`docs/` (sin commitear hasta que Morena los revise). Clon limpio de `612e750`: `just build`
+y `just test` pasaron (devnet 21/21). Falta: elegir dónde publicar la app, cuentas
+separadas por rol en preprod, PDF del pitch, formulario (domingo 15:00 ART).
+
 ### Tres agentes atacando (contratos, transacciones, app)
 Sobre copias sin claves, con devnet y tests. Nadie logró robar, cobrar de más ni dos veces.
 **Corregido:** la tarjeta y la invitación muestran todas las condiciones y avisan trampas; un
