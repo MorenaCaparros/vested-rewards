@@ -17,8 +17,15 @@ export function createProvider(): VestedProvider | null {
   const url = (import.meta.env.VITE_BLOCKFROST_URL ?? "").trim();
   const projectId = (import.meta.env.VITE_BLOCKFROST_PROJECT_ID ?? "").trim();
   const koios = (import.meta.env.VITE_KOIOS_TOKEN ?? "").trim();
+  const demeter = (import.meta.env.VITE_DEMETER_API_KEY ?? "").trim();
   // A Blockfrost-compatible URL (such as a Demeter endpoint) wins.
   if (url !== "") return new BlockfrostProvider(url);
+  // Demeter's Blockfrost-compatible API takes the key in the hostname.
+  if (demeter !== "") {
+    return new BlockfrostProvider(
+      `https://${demeter}.cardano-${NETWORK}.blockfrost-m1.demeter.run/api/v0`,
+    );
+  }
   if (projectId !== "") return new BlockfrostProvider(projectId);
   if (koios !== "") return new KoiosProvider(NETWORK, koios);
   return null;

@@ -13,6 +13,10 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 
 ## 10/12/2026
 
+### Proveedor de datos: Demeter en vez de Blockfrost
+Blockfrost anunció su cierre y no acepta cuentas nuevas (preprod se apaga el 30/12/2026).
+La app acepta `VITE_DEMETER_API_KEY`; Koios sigue como alternativa.
+
 ### Documentación para agentes
 `AGENTS.md` reescrito para este proyecto, `CLAUDE.md`, `SUBAGENTES.md` y esta bitácora.
 
