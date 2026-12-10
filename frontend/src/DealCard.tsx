@@ -14,7 +14,7 @@ import {
   type Deal,
   type Role,
 } from "./lib/deal";
-import { readOrFail } from "./lib/reliable";
+import { inTurn, readOrFail } from "./lib/reliable";
 
 /** Validity bounds are set a little in the past to absorb clock differences. */
 const CLOCK_MARGIN = 90_000;
@@ -47,7 +47,7 @@ export function DealCard({ deal, session, onRemove }: Props) {
   const [copied, setCopied] = useState(false);
   const [readError, setReadError] = useState("");
 
-  const refresh = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!session) return;
     try {
       const scripts = session.rewards.getScripts(deal.params);
@@ -77,6 +77,8 @@ export function DealCard({ deal, session, onRemove }: Props) {
       setReadError(err instanceof Error ? err.message : String(err));
     }
   }, [deal, session]);
+
+  const refresh = useCallback(() => inTurn(load), [load]);
 
   useEffect(() => {
     void refresh();

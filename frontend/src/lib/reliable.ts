@@ -40,3 +40,15 @@ export async function readOrFail<T>(
     }
   }
 }
+
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Run provider reads one at a time with a pause between them, so a page with
+ * several deals does not send them all in one burst.
+ */
+export function inTurn<T>(task: () => Promise<T>, pauseMs = 1500): Promise<T> {
+  const result = queue.then(task);
+  queue = result.catch(() => undefined).then(() => wait(pauseMs));
+  return result;
+}
