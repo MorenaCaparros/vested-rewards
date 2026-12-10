@@ -4,14 +4,22 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 
 ## Pendiente
 
-- [ ] Probar la app en preprod con una wallet real (Eternl).
+- [x] Probar la campaña en preprod con una wallet real (Eternl).
+- [ ] Probar en preprod la herencia, cuentas separadas por rol y *recuperar*.
+- [ ] Correr `just build` y `just test` desde un clon limpio.
 - [ ] Direcciones de scripts y policy IDs de preprod en el README.
 - [ ] README: integrantes, descripción y cómo correrlo.
 - [ ] Pitch en PDF (rentabilidad).
 - [ ] Decidir qué hacer con el ejemplo *gift card* de la plantilla.
-- [ ] Formulario final con URL del repo y SHA: **sábado 13/12, 15:00 ART**.
+- [ ] Formulario final con URL del repo y SHA: **domingo 13/12, 15:00 ART** (18:00 UTC). El pitch en PDF admite hasta el 15/12, 15:00 ART, si no nos llaman a presentar.
 
 ## 10/12/2026
+
+### Campaña completa en preprod
+Con el portón abierto tras atestiguar un hito, cobro parcial de 14,07 de 20 ADA.
+Durante la prueba la app llegó a mostrar "sin fondos" por una respuesta vacía del
+proveedor y ofrecía bloquear otra vez; ahora ese botón solo aparece si el bloqueo
+nunca terminó en ese navegador (`ea3b63b`).
 
 ### Primera prueba en preprod con Eternl
 Crear condición, registrar el portón y bloquear 20 ADA funcionaron con la wallet real.
