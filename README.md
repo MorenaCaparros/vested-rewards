@@ -196,7 +196,7 @@ In these runs a single wallet account played every role.
 
 | Directory | Contents |
 |---|---|
-| `on-chain/` | Aiken validators: `gate`, `condition`, `condition_nft` |
+| `on-chain/` | Aiken validators: `gate`, `condition`, `condition_nft`, `committee` (and the template's `giftcard.ak` example, not part of this product) |
 | `off-chain/` | MeshJS transaction builders ([`vested.ts`](off-chain/src/vested.ts)) |
 | `frontend/` | React + Vite app |
 | `devnet/` | Yaci DevKit scripts |
@@ -207,7 +207,7 @@ holds the guidance given to the AI coding assistant used during development.
 
 ## What is new and what is not
 
-Written during the hackathon: the three validators and their tests, `vested.ts` and
+Written during the hackathon: the four validators and their tests, `vested.ts` and
 its tests, the frontend, the specification, and the changes that let the devnet tests
 run with the Docker devkit.
 
@@ -226,4 +226,4 @@ Pre-existing, and not ours:
 - **Not audited.** Neither is contracts-library. Testnets only.
 - The authority is trusted: a verifier can attest a milestone that was not met.
 - There is no early forfeiture: unclaimed funds return only at the recovery time.
-- Check-in reminders happen outside the chain and are not built.
+- Check-in reminders are a calendar file the person adds themselves; the app sends nothing.

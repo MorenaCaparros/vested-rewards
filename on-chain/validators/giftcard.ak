@@ -1,3 +1,7 @@
+//// TEMPLATE EXAMPLE, NOT PART OF THIS PROJECT. This gift card contract came
+//// with the cardano-init scaffold. Vested Rewards does not use it and it is not
+//// deployed on preprod; see the README, "What is new and what is not".
+
 use aiken/collection/dict
 use aiken/collection/list
 use cardano/assets.{AssetName, PolicyId, from_asset}
