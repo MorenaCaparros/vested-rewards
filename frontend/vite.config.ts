@@ -18,5 +18,24 @@ export default defineConfig({
   // Mesh's WASM modules use top-level await: target modern browsers.
   build: { target: "esnext" },
   optimizeDeps: { esbuildOptions: { target: "esnext" } },
-  server: { port: 5173, fs: { allow: [".."] } },
+  server: {
+    port: 5173,
+    fs: { allow: [".."] },
+    // Koios does not let a browser read its answers directly (no CORS header),
+    // so the app's own server passes the requests on.
+    proxy: {
+      "/koios": {
+        target: "https://preprod.koios.rest",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/koios/, ""),
+        configure: (proxy) =>
+          proxy.on("proxyReq", (request) => {
+            request.removeHeader("origin");
+            // Mesh always sends a header; drop it when there is no token.
+            const auth = String(request.getHeader("authorization") ?? "");
+            if (/^Bearer\s*(undefined)?$/.test(auth)) request.removeHeader("authorization");
+          }),
+      },
+    },
+  },
 });

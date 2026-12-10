@@ -5,6 +5,8 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 ## Cómo retomar
 
 - Carpeta local: `~/vested-rewards`. Abrí ahí la terminal o Claude Code (`cd ~/vested-rewards && claude`).
+- Si Demeter limita: `VITE_DATA_PROVIDER=koios` en `frontend/.env.local`. En esta Mac, antes:
+  `export NODE_EXTRA_CA_CERTS=~/.config/ca/system-roots.pem`.
 - App: `just frontend` y abrir http://localhost:5173 en el Chrome que tiene Eternl en preprod.
 - Claves: `frontend/.env.local` (Demeter), fuera de git.
 - Devnet: Docker Desktop abierto y `just test-integration`.
@@ -26,6 +28,12 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 - [ ] Formulario final con URL del repo y SHA: **domingo 13/12, 15:00 ART** (18:00 UTC). El pitch en PDF admite hasta el 15/12, 15:00 ART, si no nos llaman a presentar.
 
 ## 10/12/2026
+
+### Menos pedidos y Koios como respaldo
+Las lecturas se comparten 30 s, cada tarjeta consulta cada 2 minutos (no con la pestaña
+oculta) y tiene un botón *Actualizar*. `VITE_DATA_PROVIDER=koios` cambia de proveedor;
+pasa por el proxy de Vite porque Koios no manda el encabezado CORS.
+**Verificado:** 16 tests, lectura de los dos acuerdos y armado de un cobro con Koios.
 
 ### Todas las acciones probadas en preprod
 Herencia: el check-in volvió a cerrar el portón

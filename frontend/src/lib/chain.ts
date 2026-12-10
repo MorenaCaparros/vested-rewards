@@ -7,17 +7,27 @@ import {
 } from "@meshsdk/core";
 import { VestedRewards, type VestedProvider } from "@offchain/vested";
 
+import { cached } from "./cache";
+
 export type NetworkName = "preprod" | "preview";
 
 export const NETWORK: NetworkName =
   import.meta.env.VITE_NETWORK === "preview" ? "preview" : "preprod";
 
-/** The configured chain provider, or null when no key is set in .env.local. */
-export function createProvider(): VestedProvider | null {
+/** Koios through the dev server's proxy (see vite.config.ts). The token is optional. */
+const koiosProvider = (token: string) =>
+  // Mesh's types list the URL form without a token, though it accepts one.
+  new KoiosProvider(`${location.origin}/koios/api/v1` as never, token);
+
+function configuredProvider(): VestedProvider | null {
   const url = (import.meta.env.VITE_BLOCKFROST_URL ?? "").trim();
   const projectId = (import.meta.env.VITE_BLOCKFROST_PROJECT_ID ?? "").trim();
   const koios = (import.meta.env.VITE_KOIOS_TOKEN ?? "").trim();
   const demeter = (import.meta.env.VITE_DEMETER_API_KEY ?? "").trim();
+  // The one-line switch to the fallback. Koios also answers without a token.
+  if (import.meta.env.VITE_DATA_PROVIDER === "koios") {
+    return koiosProvider(koios);
+  }
   // A Blockfrost-compatible URL (such as a Demeter endpoint) wins.
   if (url !== "") return new BlockfrostProvider(url);
   // Demeter's Blockfrost-compatible API takes the key in the hostname.
@@ -27,8 +37,30 @@ export function createProvider(): VestedProvider | null {
     );
   }
   if (projectId !== "") return new BlockfrostProvider(projectId);
-  if (koios !== "") return new KoiosProvider(NETWORK, koios);
+  if (koios !== "") return koiosProvider(koios);
   return null;
+}
+
+let clearCache = () => {};
+
+/** Forget shared answers, so the next read goes to the chain. */
+export const refreshFromChain = () => clearCache();
+
+/** The configured chain provider, or null when no key is set in .env.local. */
+export function createProvider(): VestedProvider | null {
+  const provider = configuredProvider();
+  if (provider === null) return null;
+  const read = cached(provider.fetchAddressUTxOs.bind(provider), 30_000);
+  provider.fetchAddressUTxOs = read;
+  clearCache = read.clear;
+  return provider;
+}
+
+/** A request that throws when the provider is not answering (see reliable.ts). */
+export function probe(provider: VestedProvider, address: string): () => Promise<unknown> {
+  const api = provider as unknown as { get(path: string): Promise<unknown> };
+  const path = provider instanceof KoiosProvider ? "tip" : `addresses/${address}/utxos?count=1`;
+  return () => api.get(path);
 }
 
 export type Session = {
@@ -79,6 +111,7 @@ export async function send(session: Session, built: BuiltTx): Promise<string> {
       if ((await session.provider.fetchUTxOs(built.txHash)).length > 0) {
         // Give the wallet extension a moment to see its new UTxOs.
         await wait(5000);
+        refreshFromChain();
         return built.txHash;
       }
     } catch {

@@ -52,7 +52,12 @@ just frontend                                  # http://localhost:5173
 
 The key can be a [Demeter](https://demeter.run) API key, a [Koios](https://koios.rest)
 token, or an existing Blockfrost project id (Blockfrost is shutting down and accepts
-no new accounts). The app has only been exercised end to end with Demeter.
+no new accounts).
+
+If the provider rate-limits, add `VITE_DATA_PROVIDER=koios` to switch to Koios,
+which needs no token. Its requests go through the app's own server, because Koios
+does not allow direct calls from a browser. The preprod runs below used Demeter;
+with Koios we have checked reading deals and building a claim.
 
 The app has no server. A deal travels as an invite link, which carries public data
 only, and is remembered in the browser.
