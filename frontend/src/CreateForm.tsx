@@ -96,8 +96,9 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
       const last = await send(session, await session.rewards.lock(deal.params, deal.terms));
       log(`Fondos bloqueados: ${explorerUrl(last)}`);
       log("Listo. Compartí el link de invitación desde “Mis acuerdos”.");
-      await navigator.clipboard
-        .writeText(`${location.origin}${location.pathname}#d=${encodeDeal(deal)}`)
+      // Not awaited: without focus the browser can leave this pending forever.
+      void navigator.clipboard
+        ?.writeText(`${location.origin}${location.pathname}#d=${encodeDeal(deal)}`)
         .catch(() => undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : JSON.stringify(err));

@@ -114,11 +114,12 @@ export function conditionToData(state: ConditionState) {
 
 /** Read a condition datum back from a UTxO's inline datum. */
 export function conditionFromUtxo(utxo: UTxO): ConditionState {
-  const datum = deserializeDatum<{ constructor: number; fields: { int: number | bigint }[] }>(
+  const datum = deserializeDatum<{ constructor: bigint; fields: { int: bigint }[] }>(
     utxo.output.plutusData!,
   );
   const value = Number(datum.fields[0]!.int);
-  return datum.constructor === 0
+  // Mesh gives the constructor index as a bigint.
+  return Number(datum.constructor) === 0
     ? { kind: "attested", count: value }
     : { kind: "heartbeat", lastCheckin: value };
 }

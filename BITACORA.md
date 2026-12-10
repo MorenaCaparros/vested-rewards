@@ -13,6 +13,15 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 
 ## 10/12/2026
 
+### Primera prueba en preprod con Eternl
+Crear condición, registrar el portón y bloquear 20 ADA funcionaron con la wallet real.
+- Condición: `231692bfc73980cb2d7df7156509adf27c51098bf703289f17b9e42bf53d444d`
+- Bloqueo: `32d58426a1ec86505e897832b8a41c51bbec21ae43fd5c5b17b4144fb1ce15d0`
+
+**Error encontrado y corregido:** la app leía toda condición como check-in (Mesh devuelve
+el índice del constructor como `bigint`). No lo cubría ningún test; ahora sí
+(`off-chain/src/vested.test.ts`).
+
 ### Proveedor de datos: Demeter en vez de Blockfrost
 Blockfrost anunció su cierre y no acepta cuentas nuevas (preprod se apaga el 30/12/2026).
 La app acepta `VITE_DEMETER_API_KEY`; Koios sigue como alternativa.

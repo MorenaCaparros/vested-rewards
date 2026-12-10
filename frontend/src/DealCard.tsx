@@ -23,7 +23,7 @@ type OnChain = {
 const ada = (lovelace: bigint) =>
   `${(Number(lovelace) / 1_000_000).toLocaleString("es-AR", { maximumFractionDigits: 2 })} ADA`;
 
-const date = (ms: number) => new Date(ms).toLocaleString("es-AR");
+const date = (ms: number) => new Date(ms).toLocaleString("es-AR", { hourCycle: "h23" });
 
 type Props = { deal: Deal; session: Session | null; onRemove: () => void };
 
