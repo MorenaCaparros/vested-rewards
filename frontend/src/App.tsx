@@ -1,0 +1,144 @@
+import { BrowserWallet } from "@meshsdk/core";
+import { useEffect, useMemo, useState } from "react";
+
+import { CreateForm } from "./CreateForm";
+import { DealCard } from "./DealCard";
+import { connect, createProvider, NETWORK, type Session } from "./lib/chain";
+import { decodeDeal, dealId, loadDeals, removeDeal, saveDeal, type Deal } from "./lib/deal";
+
+/** A link like `#d=<code>` adds that deal to this browser. */
+function dealFromLocation(): { deal?: Deal; error?: string } {
+  const code = new URLSearchParams(window.location.hash.slice(1)).get("d");
+  if (code === null) return {};
+  try {
+    return { deal: decodeDeal(code) };
+  } catch (err) {
+    return { error: (err as Error).message };
+  }
+}
+
+export function App() {
+  const provider = useMemo(createProvider, []);
+  const [session, setSession] = useState<Session | null>(null);
+  const [wallets, setWallets] = useState<{ id: string; name: string }[]>([]);
+  const [deals, setDeals] = useState<Deal[]>(() => loadDeals());
+  const [error, setError] = useState("");
+  const [tab, setTab] = useState<"deals" | "create">("deals");
+
+  useEffect(() => {
+    // Wallet extensions inject themselves shortly after the page loads.
+    const timer = setTimeout(
+      () => setWallets(BrowserWallet.getInstalledWallets().map((w) => ({ id: w.id, name: w.name }))),
+      500,
+    );
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const open = () => {
+      const { deal, error } = dealFromLocation();
+      if (deal) {
+        setDeals(saveDeal(deal));
+        setTab("deals");
+        history.replaceState(null, "", window.location.pathname);
+      }
+      if (error) setError(error);
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
+
+  const onConnect = async (id: string) => {
+    setError("");
+    try {
+      setSession(await connect(id, provider!));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  return (
+    <main>
+      <header>
+        <div>
+          <h1>Vested Rewards</h1>
+          <p className="muted">Plata que se libera de a poco, y solo si se cumple una condición.</p>
+        </div>
+        <span className="badge">{NETWORK}</span>
+      </header>
+
+      {error && <p className="alert">{error}</p>}
+
+      {provider === null ? (
+        <section className="card">
+          <h2>Falta la clave del proveedor</h2>
+          <p>
+            Copiá <code>frontend/.env.example</code> a <code>frontend/.env.local</code>, completá una
+            clave de Blockfrost o Koios para preprod y reiniciá <code>just frontend</code>.
+          </p>
+        </section>
+      ) : session === null ? (
+        <section className="card">
+          <h2>Conectá tu wallet</h2>
+          {wallets.length === 0 ? (
+            <p>
+              No encontramos ninguna wallet de Cardano. Instalá Eternl o Lace, cambiala a preprod y
+              recargá la página.
+            </p>
+          ) : (
+            <div className="row">
+              {wallets.map((w) => (
+                <button key={w.id} onClick={() => onConnect(w.id)}>
+                  {w.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : (
+        <p className="muted">
+          Conectado con {session.walletName}: <code>{session.address.slice(0, 24)}…</code>{" "}
+          <button
+            className="link"
+            onClick={() => navigator.clipboard.writeText(session.address)}
+          >
+            copiar mi dirección
+          </button>
+        </p>
+      )}
+
+      <nav>
+        <button className={tab === "deals" ? "tab active" : "tab"} onClick={() => setTab("deals")}>
+          Mis acuerdos ({deals.length})
+        </button>
+        <button className={tab === "create" ? "tab active" : "tab"} onClick={() => setTab("create")}>
+          Crear
+        </button>
+      </nav>
+
+      {tab === "create" ? (
+        <CreateForm
+          session={session}
+          onCreated={(deal) => setDeals(saveDeal(deal))}
+          onDone={() => setTab("deals")}
+        />
+      ) : deals.length === 0 ? (
+        <section className="card">
+          <p>
+            Todavía no tenés acuerdos. Creá uno, o abrí el link de invitación que te hayan mandado.
+          </p>
+        </section>
+      ) : (
+        deals.map((deal) => (
+          <DealCard
+            key={dealId(deal)}
+            deal={deal}
+            session={session}
+            onRemove={() => setDeals(removeDeal(dealId(deal)))}
+          />
+        ))
+      )}
+    </main>
+  );
+}

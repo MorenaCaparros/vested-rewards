@@ -1,0 +1,199 @@
+import type { UTxO } from "@meshsdk/core";
+import { conditionFromUtxo, type ConditionState } from "@offchain/vested";
+import { useCallback, useEffect, useState } from "react";
+
+import { explorerUrl, send, type Session } from "./lib/chain";
+import { encodeDeal, gateStatus, rolesOf, vestedAt, type Deal, type Role } from "./lib/deal";
+
+/** Validity bounds are set a little in the past to absorb clock differences. */
+const CLOCK_MARGIN = 90_000;
+
+const ROLE_NAMES: Record<Deal["template"], Record<Role, string>> = {
+  campaign: { locker: "Financiás", authority: "Verificás", claimant: "Participás" },
+  inheritance: { locker: "Titular", authority: "Titular", claimant: "Heredás" },
+};
+
+type OnChain = {
+  conditionUtxo?: UTxO;
+  condition?: ConditionState;
+  vestingUtxo?: UTxO;
+  remaining: bigint;
+};
+
+const ada = (lovelace: bigint) =>
+  `${(Number(lovelace) / 1_000_000).toLocaleString("es-AR", { maximumFractionDigits: 2 })} ADA`;
+
+const date = (ms: number) => new Date(ms).toLocaleString("es-AR");
+
+type Props = { deal: Deal; session: Session | null; onRemove: () => void };
+
+export function DealCard({ deal, session, onRemove }: Props) {
+  const [chain, setChain] = useState<OnChain | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [busy, setBusy] = useState("");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const refresh = useCallback(async () => {
+    if (!session) return;
+    try {
+      const [conditionUtxo, vestings] = await Promise.all([
+        session.rewards.findConditionUtxo(deal.params),
+        session.rewards.findVestingUtxos(deal.params),
+      ]);
+      const vestingUtxo = vestings[0];
+      setChain({
+        conditionUtxo,
+        condition: conditionUtxo && conditionFromUtxo(conditionUtxo),
+        vestingUtxo,
+        remaining: BigInt(
+          vestingUtxo?.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0",
+        ),
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, [deal, session]);
+
+  useEffect(() => {
+    void refresh();
+    const clock = setInterval(() => setNow(Date.now()), 1000);
+    const poll = setInterval(() => void refresh(), 30_000);
+    return () => {
+      clearInterval(clock);
+      clearInterval(poll);
+    };
+  }, [refresh]);
+
+  const run = async (label: string, action: () => Promise<string>) => {
+    setBusy(label);
+    setError("");
+    setMessage("");
+    try {
+      setMessage(explorerUrl(await action()));
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : JSON.stringify(err));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const roles = session ? rolesOf(deal, session.keyHash) : [];
+  const { terms, params } = deal;
+  const vested = vestedAt(terms, now);
+  const claimed = chain?.vestingUtxo ? terms.lovelace - chain.remaining : 0n;
+  const claimable = chain?.vestingUtxo && vested > claimed ? vested - claimed : 0n;
+  const gate = chain?.condition ? gateStatus(params.rule, chain.condition, now - CLOCK_MARGIN) : null;
+  const percent = Number((vested * 100n) / (terms.lovelace || 1n));
+
+  const claim = () =>
+    run("Cobrando…", async () =>
+      send(session!, await session!.rewards.claim(
+        params, terms, chain!.vestingUtxo!, chain!.conditionUtxo!, Date.now() - CLOCK_MARGIN)),
+    );
+
+  const update = (label: string, next: ConditionState) =>
+    run(label, async () =>
+      send(session!, await session!.rewards.updateCondition(
+        params, chain!.conditionUtxo!, next, { untilMs: Date.now() + 10 * 60_000 })),
+    );
+
+  const recover = () =>
+    run("Recuperando…", async () =>
+      send(session!, await session!.rewards.recover(
+        params, terms, chain!.vestingUtxo!, Date.now() - CLOCK_MARGIN)),
+    );
+
+  const copyLink = async () => {
+    await navigator.clipboard.writeText(`${location.origin}${location.pathname}#d=${encodeDeal(deal)}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <article className="card">
+      <header>
+        <div>
+          <h2>{deal.title}</h2>
+          <p className="muted">
+            {deal.template === "campaign" ? "Recompensas por hitos" : "Herencia en cuotas"} · {ada(terms.lovelace)}
+          </p>
+        </div>
+        <div className="row">
+          {roles.map((r) => ROLE_NAMES[deal.template][r]).filter((v, i, a) => a.indexOf(v) === i)
+            .map((name) => <span className="badge" key={name}>{name}</span>)}
+        </div>
+      </header>
+
+      <div className="bar" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
+        <div style={{ width: `${percent}%` }} />
+      </div>
+      <p className="muted">
+        Liberado por tiempo: {ada(vested)} ({percent}%) · termina {date(terms.endTime)}
+      </p>
+
+      {!session ? (
+        <p>Conectá tu wallet para ver el estado en la cadena.</p>
+      ) : !chain ? (
+        <p>Consultando la cadena…</p>
+      ) : (
+        <>
+          {gate && (
+            <p className={gate.open ? "gate open" : "gate"}>
+              {gate.open ? "Portón abierto" : "Portón cerrado"} · {gate.reason}
+              {!gate.open && gate.opensAt ? `. Se abre ${date(gate.opensAt)} si no hay un nuevo check-in.` : ""}
+            </p>
+          )}
+          <p className="muted">
+            {chain.vestingUtxo
+              ? `Quedan ${ada(chain.remaining)} bloqueados · ya cobrado ${ada(claimed)}`
+              : "No hay fondos bloqueados (todavía no se confirmaron, o ya se cobraron)."}
+          </p>
+
+          <div className="row">
+            {roles.includes("claimant") && chain.vestingUtxo && (
+              <button className="primary" onClick={claim}
+                disabled={!!busy || !gate?.open || claimable === 0n}>
+                Cobrar {ada(claimable)}
+              </button>
+            )}
+            {roles.includes("authority") && chain.condition?.kind === "attested" && (
+              <button disabled={!!busy}
+                onClick={() => update("Atestiguando…", {
+                  kind: "attested", count: (chain.condition as { count: number }).count + 1 })}>
+                Atestiguar un hito
+              </button>
+            )}
+            {roles.includes("authority") && chain.condition?.kind === "heartbeat" && (
+              <button disabled={!!busy}
+                onClick={() => update("Registrando…", { kind: "heartbeat", lastCheckin: Date.now() })}>
+                Sigo acá (check-in)
+              </button>
+            )}
+            {roles.includes("locker") && chain.vestingUtxo && now - CLOCK_MARGIN > terms.recoveryTime && (
+              <button onClick={recover} disabled={!!busy}>Recuperar lo no cobrado</button>
+            )}
+            {roles.includes("locker") && !chain.vestingUtxo && chain.conditionUtxo && claimed === 0n && (
+              <button disabled={!!busy}
+                onClick={() => run("Bloqueando…", async () =>
+                  send(session, await session.rewards.lock(params, terms)))}>
+                Bloquear fondos (si falló al crear)
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      {busy && <p>{busy} firmá en tu wallet y esperá la confirmación.</p>}
+      {message && <p><a href={message} target="_blank" rel="noreferrer">Ver la transacción</a></p>}
+      {error && <p className="alert">{error}</p>}
+
+      <div className="row">
+        <button className="link" onClick={copyLink}>{copied ? "Link copiado" : "Copiar link de invitación"}</button>
+        <button className="link" onClick={onRemove}>Quitar de este navegador</button>
+      </div>
+    </article>
+  );
+}
