@@ -14,6 +14,14 @@
 #
 # Invoked via `sh scripts/devnet-test.sh` (no exec bit; see the interface
 # contract). Yaci DevKit supports Linux x64 and macOS arm64 (not Windows).
+#
+# Two ways to run the devnet, picked automatically:
+#   npm     the `yaci-devkit` command (Linux x64, macOS arm64);
+#   docker  the Yaci DevKit Docker distribution, for machines the npm package
+#           does not support (for example Intel Macs). It is used when the
+#           `yaci-devkit` command is missing, Docker is running and the
+#           distribution is installed in $YACI_DEVKIT_HOME (default
+#           ~/.yaci-devkit; see https://devkit.yaci.xyz).
 set -eu
 
 API_URL="http://localhost:8080/api/v1/"
@@ -22,15 +30,25 @@ LOG=".yaci-devnet.log"
 # PID it names.
 YACI_PIDFILE="$HOME/.yaci-cli/yaci-cli.pid"
 
-if ! command -v yaci-devkit >/dev/null 2>&1; then
+DEVKIT_HOME="${YACI_DEVKIT_HOME:-$HOME/.yaci-devkit}"
+MODE="npm"
+CLI_PID=""
+FIFO=""
+
+if command -v yaci-devkit >/dev/null 2>&1; then
+  MODE="npm"
+elif [ -f "$DEVKIT_HOME/scripts/start.sh" ] && docker info >/dev/null 2>&1; then
+  MODE="docker"
+else
   if [ -n "${CARDANO_INIT_REQUIRE_DEVNET:-}" ]; then
-    echo "✗ yaci-devkit is not installed, but CARDANO_INIT_REQUIRE_DEVNET is set."
+    echo "✗ Yaci DevKit is not available, but CARDANO_INIT_REQUIRE_DEVNET is set."
     echo "  Install it: npm install -g @bloxbean/yaci-devkit"
+    echo "  or the Docker distribution: https://devkit.yaci.xyz"
     exit 1
   fi
-  echo "• yaci-devkit not installed — running the test without a devnet (it will skip)."
+  echo "• Yaci DevKit not available — running the test without a devnet (it will skip)."
   echo "  Install it for the full integration test:"
-  echo "  npm install -g @bloxbean/yaci-devkit"
+  echo "  npm install -g @bloxbean/yaci-devkit   (or the Docker distribution)"
   exec node integration.test.mjs
 fi
 
@@ -63,6 +81,14 @@ process_tree() {
 # file, as a Ctrl-C may already have killed the wrapper and orphaned it).
 # Upstream: https://github.com/bloxbean/yaci-devkit/issues/220
 stop_devnet() {
+  if [ "$MODE" = "docker" ]; then
+    # Closing the FIFO ends the CLI's input; then stop the containers.
+    exec 3>&-
+    [ -z "$CLI_PID" ] || kill "$CLI_PID" 2>/dev/null || true
+    bash "$DEVKIT_HOME/scripts/stop.sh" >>"$LOG" 2>&1 || true
+    [ -z "$FIFO" ] || rm -f "$FIFO"
+    return 0
+  fi
   [ -n "$DEVNET_PID" ] || return 0
   if kill -0 "-$DEVNET_PID" 2>/dev/null; then
     set -- "-$DEVNET_PID"
@@ -109,18 +135,37 @@ trap 'teardown 130' INT
 trap 'teardown 143' TERM
 
 echo "Starting ephemeral Yaci devnet (logs: $LOG) ..."
-# Start the devnet in its own process group (its PGID is its PID), so
-# stop_devnet can stop all of it at once. `setsid` does this on Linux; job
-# control does it elsewhere (macOS), but dash turns job control off when
-# there is no terminal, as in CI.
-if command -v setsid >/dev/null 2>&1; then
-  nohup setsid yaci-devkit up --enable-yaci-store >"$LOG" 2>&1 &
+if [ "$MODE" = "docker" ]; then
+  # Start the containers, then keep the Yaci CLI open on a FIFO we hold: the
+  # devnet is created by typing `create-node` into that CLI, and it lives
+  # while the CLI does.
+  : >"$LOG"
+  bash "$DEVKIT_HOME/scripts/start.sh" >>"$LOG" 2>&1 || { echo "✗ Could not start the Yaci DevKit containers."; exit 1; }
+  FIFO="$(mktemp -u "${TMPDIR:-/tmp}/yaci-cli.XXXXXX")"
+  mkfifo "$FIFO"
+  (
+    cd "$DEVKIT_HOME/scripts"
+    docker compose --env-file ../config/env --env-file ../config/version \
+      exec -T yaci-cli /app/yaci-cli.sh <"$FIFO" >>"$OLDPWD/$LOG" 2>&1
+  ) &
+  CLI_PID=$!
+  exec 3>"$FIFO"
+  echo "create-node -o --start" >&3
+  DEVNET_PID="docker"
 else
-  set -m 2>/dev/null
-  nohup yaci-devkit up --enable-yaci-store >"$LOG" 2>&1 &
-  set +m
+  # Start the devnet in its own process group (its PGID is its PID), so
+  # stop_devnet can stop all of it at once. `setsid` does this on Linux; job
+  # control does it elsewhere (macOS), but dash turns job control off when
+  # there is no terminal, as in CI.
+  if command -v setsid >/dev/null 2>&1; then
+    nohup setsid yaci-devkit up --enable-yaci-store >"$LOG" 2>&1 &
+  else
+    set -m 2>/dev/null
+    nohup yaci-devkit up --enable-yaci-store >"$LOG" 2>&1 &
+    set +m
+  fi
+  DEVNET_PID=$!
 fi
-DEVNET_PID=$!
 
 echo "Waiting for the devnet node, indexer and faucet (up to 150s) ..."
 node -e "
