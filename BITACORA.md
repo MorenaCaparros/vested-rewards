@@ -29,6 +29,11 @@ Lo más nuevo arriba. Cada entrada: qué se hizo, cómo se verificó, qué falta
 
 ## 10/12/2026
 
+### Comité en preprod
+Campaña 1 de 2 con una sola cuenta (el otro miembro es una dirección descartable): crear,
+bloquear y atestiguar por el validador `committee`. En el README. El caso de 2 firmas desde
+la app sigue sin probar en preprod (hace falta otra cuenta); está cubierto en devnet.
+
 ### PWA y demo publicada
 App instalable, recordatorios al calendario, hoja para el heredero y pitch en PDF.
 Demo en https://morenacaparros.github.io/vested-rewards/ (rama `gh-pages`, compilada desde un

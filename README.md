@@ -170,6 +170,26 @@ The vesting script is shared by every deal (contracts-library):
 | Heir claims after the grace period | [`9b17201d…`](https://preprod.cardanoscan.io/transaction/9b17201dfc5cc343780f53be9a258c597fb42d6320fb317047470dd06eccd24c) |
 | Owner checks in, closing the gate | [`606dd9ef…`](https://preprod.cardanoscan.io/transaction/606dd9ef1331144854386e12c3206aa7a7869cb56f184d7a6d8c0ee080b91ba3) |
 
+### Campaign with a committee (1 of 2 verifiers)
+
+Uses the `committee` validator instead of `condition`. The second member is a
+throwaway address that never signs; two signatures out of three members are
+covered by the devnet test.
+
+| | |
+|---|---|
+| Condition NFT policy ID | `28aef2b9615e42aeef47af75f3f95a0711b4367869c38b966a9030fe` |
+| Condition NFT asset name | `milestones` |
+| Committee script address | `addr_test1wqtf80efvulm5dlj3ap9gwdldxn40hzztndk4th7g6pv3mcgpdvt9` |
+| Gate script hash | `43eae0cc8cd81ba45b36f2845feb08ae11a5463512353ee059b84d9f` |
+| Gate reward address | `stake_test17pp74cxv3nvphfzmxmegghltpzhprf2xx5fr20hqtxuym8cxdp2xm` |
+
+| Step | Transaction |
+|---|---|
+| Create condition | [`9ff0ef08…`](https://preprod.cardanoscan.io/transaction/9ff0ef08bcd9c6e6c5e50336e17f75934c06724328dc25223757f1cca1640d61) |
+| Lock 20 ADA | [`fa8aa8f4…`](https://preprod.cardanoscan.io/transaction/fa8aa8f49328648ae86ffd329b39bdf733b3721866ac8d53690a7bac67d9a183) |
+| Committee attests the milestone | [`b138df18…`](https://preprod.cardanoscan.io/transaction/b138df186aad1accc8a6cf46c600f11a83c876d62fa21eada62d2eda5ddaf5a3) |
+
 In these runs a single wallet account played every role.
 
 ## Repository layout

@@ -348,7 +348,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
             {roles.includes("claimant") && chain.vestingUtxo && (
               <button className="primary" onClick={claim}
                 disabled={!!busy || !gate?.open || claimable === 0n || underfunded}>
-                Cobrar {ada(claimable)}
+                {gate?.open ? `Cobrar ${ada(claimable)}` : "Cobrar"}
               </button>
             )}
             {roles.includes("authority") && chain.condition?.kind === "attested" && (
