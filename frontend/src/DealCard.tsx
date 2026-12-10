@@ -106,7 +106,9 @@ export function DealCard({ deal, session, onRemove }: Props) {
   const { terms, params } = deal;
   const vested = vestedAt(terms, now);
   const claimed = chain?.vestingUtxo ? terms.lovelace - chain.remaining : 0n;
-  const claimable = chain?.vestingUtxo && vested > claimed ? vested - claimed : 0n;
+  // What a claim sent now would pay: the transaction is dated CLOCK_MARGIN back.
+  const payable = vestedAt(terms, now - CLOCK_MARGIN);
+  const claimable = chain?.vestingUtxo && payable > claimed ? payable - claimed : 0n;
   const gate = chain?.condition ? gateStatus(params.rule, chain.condition, now - CLOCK_MARGIN) : null;
   const percent = Number((vested * 100n) / (terms.lovelace || 1n));
 
