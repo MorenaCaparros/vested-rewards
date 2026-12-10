@@ -1,0 +1,391 @@
+import {
+  applyParamsToScript,
+  builtinByteString,
+  BuiltTx,
+  certificate,
+  conStr0,
+  conStr1,
+  deserializeDatum,
+  guard,
+  IFetcher,
+  integer,
+  ISubmitter,
+  mConStr0,
+  mConStr1,
+  mint,
+  NetworkInput,
+  output,
+  outputReference,
+  referenceInput,
+  resolveScriptHash,
+  serializeRewardAddress,
+  spend,
+  stringToHex,
+  TxBuilder,
+  TxWallet,
+  UTxO,
+  validity,
+} from "@meshsdk/core";
+import {
+  cancelParts,
+  claimParts,
+  lockParts,
+  vestingScriptAddress,
+  type VestingDatum,
+} from "@contracts-library/meshjs";
+
+import { bundledBlueprint } from "./blueprint.generated.js";
+import { findValidator, LANGUAGE_VERSION } from "./contract.js";
+
+// Off-chain bindings for the conditional vesting gate (see ../../spec/gate.md).
+//
+// One engine, two uses:
+//   - a rewards campaign: the claimant can only claim while a verifier has
+//     attested enough milestones (`milestones` rule);
+//   - an inheritance: the heir can only claim once the owner has been silent
+//     for longer than a grace period (`inactivity` rule).
+//
+// The vesting itself is the contracts-library linear vesting. The gate is the
+// script that stands in as its beneficiary. Like contract.ts, this module has no
+// Node-only dependencies, so a browser frontend can import it.
+
+/** When the gate lets the claimant through. Times are in milliseconds. */
+export type Rule =
+  | { kind: "milestones"; required: number }
+  | { kind: "inactivity"; graceMs: number };
+
+/** What the condition UTxO holds. */
+export type ConditionState =
+  | { kind: "attested"; count: number }
+  | { kind: "heartbeat"; lastCheckin: number };
+
+/** Where the vesting, the gate and the condition are tied together. */
+export type VestedParams = {
+  /** The wallet UTxO the condition NFT is minted against (one-shot). */
+  seed: { txHash: string; outputIndex: number };
+  /** Name of the condition NFT, as plain text. */
+  nftName: string;
+  /** Key hash of whoever updates the condition (verifier or owner). */
+  authority: string;
+  /** Key hash of whoever claims (participant or heir). */
+  claimant: string;
+  /** Key hash of whoever locked the funds and recovers the remainder. */
+  locker: string;
+  rule: Rule;
+};
+
+/** The vesting terms. Times are POSIX milliseconds. */
+export type VestingTerms = {
+  lovelace: bigint;
+  startTime: number;
+  endTime: number;
+  /** Must be strictly after `endTime`. */
+  recoveryTime: number;
+};
+
+/** Everything derived from the params. Pure: no wallet, no network. */
+export type VestedScripts = {
+  nftScript: string;
+  nftPolicyId: string;
+  /** Full asset unit (policy id + hex name) of the condition NFT. */
+  nftUnit: string;
+  nftNameHex: string;
+  conditionScript: string;
+  conditionAddress: string;
+  gateScript: string;
+  gateHash: string;
+  gateRewardAddress: string;
+  vestingAddress: string;
+};
+
+/** Rule as the Plutus data the gate is parameterised with. */
+export function ruleToJson(rule: Rule) {
+  return rule.kind === "milestones"
+    ? conStr0([integer(rule.required)])
+    : conStr1([integer(rule.graceMs)]);
+}
+
+/** Condition as the datum the condition UTxO holds. */
+export function conditionToData(state: ConditionState) {
+  return state.kind === "attested"
+    ? mConStr0([state.count])
+    : mConStr1([state.lastCheckin]);
+}
+
+/** Read a condition datum back from a UTxO's inline datum. */
+export function conditionFromUtxo(utxo: UTxO): ConditionState {
+  const datum = deserializeDatum<{ constructor: number; fields: { int: number | bigint }[] }>(
+    utxo.output.plutusData!,
+  );
+  const value = Number(datum.fields[0]!.int);
+  return datum.constructor === 0
+    ? { kind: "attested", count: value }
+    : { kind: "heartbeat", lastCheckin: value };
+}
+
+/**
+ * The vesting datum that ties the pieces together: the gate is the
+ * beneficiary, the locker is a key.
+ */
+export function vestingDatumFor(
+  params: VestedParams,
+  scripts: VestedScripts,
+  terms: VestingTerms,
+): VestingDatum {
+  return {
+    beneficiary: { kind: "script", hash: scripts.gateHash },
+    locker: { kind: "key", hash: params.locker },
+    vesting: [{ policyId: "", assetName: "", total: terms.lovelace }],
+    startTime: terms.startTime,
+    endTime: terms.endTime,
+    recoveryTime: terms.recoveryTime,
+  };
+}
+
+export type VestedProvider = IFetcher & ISubmitter;
+
+export type VestedRewardsInput = {
+  provider: VestedProvider;
+  /** "preview", "preprod", "mainnet", or a devnet's `customNetwork(...)`. */
+  network: NetworkInput;
+  /** 0 for test networks, 1 for mainnet. */
+  networkId: 0 | 1;
+  /** The wallet that pays, gets the change and signs. */
+  wallet: TxWallet;
+};
+
+/** Is `blueprint` bundled? The gate needs it to derive its scripts. */
+function code(suffix: string): string {
+  if (bundledBlueprint === null) {
+    throw new Error(
+      "No blueprint was bundled into this build. Run the on-chain `just build` first.",
+    );
+  }
+  return findValidator(bundledBlueprint, suffix);
+}
+
+export class VestedRewards {
+  private readonly provider: VestedProvider;
+  private readonly wallet: TxWallet;
+  private readonly networkId: 0 | 1;
+  private readonly builder: TxBuilder;
+
+  constructor(input: VestedRewardsInput) {
+    this.provider = input.provider;
+    this.wallet = input.wallet;
+    this.networkId = input.networkId;
+    this.builder = new TxBuilder({ network: input.network, provider: input.provider });
+  }
+
+  /** One wallet UTxO to mint the condition NFT against. */
+  selectSeed = async (): Promise<{ txHash: string; outputIndex: number }> => {
+    const { utxos } = await this.builder.readPayer(this.wallet);
+    const seed = utxos[0];
+    if (seed === undefined) throw new Error("No UTxOs found in wallet");
+    return { txHash: seed.txHash, outputIndex: seed.outputIndex };
+  };
+
+  /** Derive every script, hash and address from the params. Pure. */
+  getScripts(params: VestedParams): VestedScripts {
+    const nftNameHex = stringToHex(params.nftName);
+    const nftScript = applyParamsToScript(
+      code("condition_nft.mint"),
+      [
+        outputReference(params.seed.txHash, params.seed.outputIndex),
+        builtinByteString(nftNameHex),
+      ],
+      "JSON",
+    );
+    const nftPolicyId = resolveScriptHash(nftScript, LANGUAGE_VERSION);
+    const conditionScript = applyParamsToScript(
+      code("condition.spend"),
+      [
+        builtinByteString(params.authority),
+        builtinByteString(nftPolicyId),
+        builtinByteString(nftNameHex),
+      ],
+      "JSON",
+    );
+    const gateScript = applyParamsToScript(
+      code("gate.withdraw"),
+      [
+        builtinByteString(params.claimant),
+        builtinByteString(nftPolicyId),
+        builtinByteString(nftNameHex),
+        ruleToJson(params.rule),
+      ],
+      "JSON",
+    );
+    const gateHash = resolveScriptHash(gateScript, LANGUAGE_VERSION);
+    return {
+      nftScript,
+      nftPolicyId,
+      nftUnit: nftPolicyId + nftNameHex,
+      nftNameHex,
+      conditionScript,
+      conditionAddress: this.builder.scriptAddress({
+        code: conditionScript,
+        version: LANGUAGE_VERSION,
+      }),
+      gateScript,
+      gateHash,
+      gateRewardAddress: serializeRewardAddress(gateHash, true, this.networkId),
+      vestingAddress: vestingScriptAddress(this.networkId),
+    };
+  }
+
+  /**
+   * 1. Create the condition: spend the seed, mint the NFT, and pay it to the
+   * condition script with its initial state.
+   */
+  createCondition = async (
+    params: VestedParams,
+    initial: ConditionState,
+  ): Promise<BuiltTx> => {
+    const s = this.getScripts(params);
+    const { utxos } = await this.builder.readPayer(this.wallet);
+    const seed = utxos.find(
+      (u) => u.txHash === params.seed.txHash && u.outputIndex === params.seed.outputIndex,
+    );
+    if (seed === undefined) throw new Error("The seed UTxO is no longer in the wallet");
+    return this.builder.build(
+      [
+        spend.pubKey({ utxo: seed, label: "seed" }),
+        mint.plutus({
+          script: { code: s.nftScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr0([]) },
+          assets: { [s.nftNameHex]: 1n },
+        }),
+        output({
+          address: s.conditionAddress,
+          value: { [s.nftUnit]: 1n },
+          datum: { type: "inline", data: conditionToData(initial) },
+          label: "condition",
+        }),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /**
+   * 2. Register the gate's stake credential, so it can later be invoked as a
+   * withdraw-0. The gate's `publish` handler approves it.
+   */
+  registerGate = async (params: VestedParams): Promise<BuiltTx> => {
+    const s = this.getScripts(params);
+    return this.builder.build(
+      [
+        certificate.stakeRegistration({
+          stake: s.gateRewardAddress,
+          witness: {
+            plutus: { code: s.gateScript, version: LANGUAGE_VERSION },
+            redeemer: { data: mConStr0([]) },
+          },
+        }),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /** 3. Lock the funds in the library vesting, with the gate as beneficiary. */
+  lock = async (params: VestedParams, terms: VestingTerms): Promise<BuiltTx> => {
+    const s = this.getScripts(params);
+    const datum = vestingDatumFor(params, s, terms);
+    return this.builder.build(lockParts({ datum, networkId: this.networkId }), {
+      payer: this.wallet,
+    });
+  };
+
+  /**
+   * 4. Update the condition (attest a milestone, or check in). The authority
+   * signs; the validity range is short so a check-in cannot be dated far ahead.
+   */
+  updateCondition = async (
+    params: VestedParams,
+    conditionUtxo: UTxO,
+    next: ConditionState,
+    window: { untilMs: number; fromMs?: number },
+  ): Promise<BuiltTx> => {
+    const s = this.getScripts(params);
+    return this.builder.build(
+      [
+        spend.plutus({
+          utxo: conditionUtxo,
+          script: { code: s.conditionScript, version: LANGUAGE_VERSION },
+          redeemer: { data: mConStr0([]) },
+          label: "condition",
+        }),
+        output({
+          address: s.conditionAddress,
+          value: { [s.nftUnit]: 1n },
+          datum: { type: "inline", data: conditionToData(next) },
+          label: "condition-next",
+        }),
+        guard.pubKey({ keyHash: params.authority }),
+        validity(
+          window.fromMs === undefined
+            ? { until: window.untilMs }
+            : { from: window.fromMs, until: window.untilMs },
+        ),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /**
+   * 5. Claim what has vested. The gate runs as a withdraw-0, the claimant
+   * signs, and the condition UTxO is a reference input.
+   */
+  claim = async (
+    params: VestedParams,
+    terms: VestingTerms,
+    vestingUtxo: UTxO,
+    conditionUtxo: UTxO,
+    validFromMs: number,
+  ): Promise<BuiltTx> => {
+    const s = this.getScripts(params);
+    const datum = vestingDatumFor(params, s, terms);
+    return this.builder.build(
+      [
+        ...claimParts({
+          vestingUtxo,
+          datum,
+          validFrom: validFromMs,
+          authorizer: { scriptCbor: s.gateScript, redeemer: mConStr0([]) },
+        }),
+        referenceInput({ utxo: conditionUtxo, label: "condition" }),
+        guard.pubKey({ keyHash: params.claimant }),
+      ],
+      { payer: this.wallet },
+    );
+  };
+
+  /** 6. After `recoveryTime`, the locker recovers whatever is left. */
+  recover = async (
+    params: VestedParams,
+    terms: VestingTerms,
+    vestingUtxo: UTxO,
+    validFromMs: number,
+  ): Promise<BuiltTx> => {
+    const s = this.getScripts(params);
+    const datum = vestingDatumFor(params, s, terms);
+    return this.builder.build(
+      cancelParts({ vestingUtxo, datum, validFrom: validFromMs }),
+      { payer: this.wallet },
+    );
+  };
+
+  /** The UTxO that holds the condition NFT, or undefined if not on chain. */
+  findConditionUtxo = async (params: VestedParams): Promise<UTxO | undefined> => {
+    const s = this.getScripts(params);
+    const utxos = await this.provider.fetchAddressUTxOs(s.conditionAddress, s.nftUnit);
+    return utxos.find((u) => u.output.plutusData !== undefined);
+  };
+
+  /** The vesting UTxOs that name this gate as beneficiary. */
+  findVestingUtxos = async (params: VestedParams): Promise<UTxO[]> => {
+    const s = this.getScripts(params);
+    const utxos = await this.provider.fetchAddressUTxOs(s.vestingAddress);
+    return utxos.filter((u) => (u.output.plutusData ?? "").includes(s.gateHash));
+  };
+}
