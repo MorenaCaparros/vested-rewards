@@ -137,12 +137,16 @@ export function App() {
         <button aria-current={tab === "home" ? "page" : undefined} className={tab === "home" ? "tab active" : "tab"} onClick={() => setTab("home")}>
           Inicio
         </button>
+        {provider && (
         <button aria-current={tab === "deals" ? "page" : undefined} className={tab === "deals" ? "tab active" : "tab"} onClick={() => setTab("deals")}>
           Mis acuerdos ({deals.length})
         </button>
+        )}
+        {provider && (
         <button aria-current={tab === "create" ? "page" : undefined} className={tab === "create" ? "tab active" : "tab"} onClick={() => setTab("create")}>
           Crear
         </button>
+        )}
         <button aria-current={tab === "demo" ? "page" : undefined} className={tab === "demo" ? "tab active" : "tab"} onClick={() => setTab("demo")}>
           Probar sin wallet
         </button>
@@ -150,7 +154,7 @@ export function App() {
 
       <div id="contenido" tabIndex={-1}>
       {tab === "home" ? (
-        <Landing wallets={session || !provider ? [] : wallets} onConnect={onConnect} onDemo={() => setTab("demo")} />
+        <Landing demoOnly={!provider} wallets={session || !provider ? [] : wallets} onConnect={onConnect} onDemo={() => setTab("demo")} />
       ) : tab === "demo" ? (
         <Demo />
       ) : tab === "create" ? (

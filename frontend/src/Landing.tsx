@@ -3,12 +3,14 @@ import { Icon } from "./Icon";
 import { useEffect, useState } from "react";
 
 type Props = {
+  /** Built without a provider key: nothing here can reach the chain. */
+  demoOnly: boolean;
   wallets: { id: string; name: string }[];
   onConnect: (id: string) => void;
   onDemo: () => void;
 };
 
-export function Landing({ wallets, onConnect, onDemo }: Props) {
+export function Landing({ demoOnly, wallets, onConnect, onDemo }: Props) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     // A few turns and it stays open: nothing keeps moving next to the text.
@@ -43,10 +45,20 @@ export function Landing({ wallets, onConnect, onDemo }: Props) {
               </button>
             ))}
           </div>
-          {wallets.length === 0 && (
+          {demoOnly ? (
             <p className="muted">
-              Para usarlo con fondos de prueba, instalá Eternl o Lace en preprod y recargá.
+              Esta es la demostración en línea: no toca la cadena. Para usarla en preprod con tu wallet,{" "}
+              <a href="https://github.com/MorenaCaparros/vested-rewards#run-the-app-preprod">
+                corré el proyecto con tu propia clave
+              </a>
+              .
             </p>
+          ) : (
+            wallets.length === 0 && (
+              <p className="muted">
+                Para usarlo con fondos de prueba, instalá Eternl o Lace en preprod y recargá.
+              </p>
+            )
           )}
         </div>
         <div className="hero-gate">

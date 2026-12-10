@@ -18,7 +18,9 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
   const ours = url.origin === self.location.origin;
-  const file = url.pathname === "/" || url.pathname.startsWith("/assets/") || /\.(png|svg|webmanifest)$/.test(url.pathname);
+  // The app may live under a folder, as on GitHub Pages.
+  const root = new URL(self.registration.scope).pathname;
+  const file = url.pathname === root || url.pathname.startsWith(`${root}assets/`) || /\.(png|svg|webmanifest)$/.test(url.pathname);
   if (request.method !== "GET" || !ours || !file) return;
 
   // The network first, so a new version is picked up; the copy only if it fails.

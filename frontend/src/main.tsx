@@ -12,5 +12,5 @@ createRoot(document.getElementById("root")!).render(
 
 // Only in a built app: in development it would serve yesterday's code.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  void navigator.serviceWorker.register("/sw.js");
+  void navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`);
 }
