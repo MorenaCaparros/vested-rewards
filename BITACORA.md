@@ -37,7 +37,7 @@ saldo ya gastado; no confirmado). Reintentar minutos después funcionó.
 
 ### Tokens, NFT, mapa de bienes y Linux
 Un acuerdo puede bloquear hasta 3 tokens o NFT además de ADA (probado en devnet, 26/26; falta
-preprod). Hoja del heredero con mapa de bienes que rechaza frases, claves y contraseñas.
+preprod; hecho después: herencia con token y NFT en preprod, cobrada por otra cuenta en dos partes). Hoja del heredero con mapa de bienes que rechaza frases, claves y contraseñas.
 Panel "Verificar en la cadena". CI en GitHub: `just build` y `just test` pasan en Linux.
 
 ### Beneficiario en otra cuenta

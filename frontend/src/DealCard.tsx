@@ -361,6 +361,8 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
           <p className="muted">
             {chain.vestingUtxo
               ? `Quedan ${ada(chain.remaining)} bloqueados · ya cobrado ${ada(claimed)}`
+              : celebrate
+              ? "Cobraste todo: ya no queda nada en el contrato."
               : "No encontramos fondos bloqueados. Puede que no estén confirmados, que ya se hayan cobrado o que el proveedor no haya respondido: recargá en un momento."}
           </p>
 

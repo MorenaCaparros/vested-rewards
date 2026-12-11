@@ -41,8 +41,8 @@ One engine, two uses:
 Whatever is not claimed returns to whoever funded it after the recovery time.
 
 A deal locks ada and, optionally, up to three native tokens or NFTs. All of them
-follow the same schedule; an NFT comes out whole at its end. Tokens are covered by
-a devnet test and have not been run on preprod.
+follow the same schedule; an NFT comes out whole at its end. Covered by a devnet
+test and [run on preprod](#inheritance-with-a-token-and-an-nft).
 
 An inheritance can also come with a sheet for the heir, with a note of what else
 there is and where. The note only goes into the downloaded file, and the app
@@ -240,8 +240,27 @@ deal and claimed.
 | Attest the milestone | [`8cddf598…`](https://preprod.cardanoscan.io/transaction/8cddf5988c7d774964892ac1d970e512b2a3b2f80b7b4f27bd667fe0833b1e62) |
 | The participant claims 20 ADA | [`02a692ca…`](https://preprod.cardanoscan.io/transaction/02a692caec258d73147dd093187f6ca17611ac3de692b46a39fc39d2f9bd5729) |
 
-Apart from the second verifier and the participant in these last two runs, a
-single wallet account played every role.
+### Inheritance with a token and an NFT
+
+10 ADA, 500 units of a test token and one test NFT, claimed by a separate account
+in two parts.
+
+| | |
+|---|---|
+| Condition NFT policy ID | `b34d94268986f05ae9270a12705dfb947be7e76c8a5723219aa26197` |
+| Condition script address | `addr_test1wrxrguen0xz7ntcg4lumjvn4q6zdms0l05wy06tevc4ckeq53gx93` |
+| Gate script hash | `4d19c90acd1452b2cae0ab56f5e88e396df719bf8bab505d242305a0` |
+
+| Step | Transaction |
+|---|---|
+| Mint the test token and NFT | [`4c419340…`](https://preprod.cardanoscan.io/transaction/4c419340d999449ce31d8c09e18fcde4750255c777abefc48b25aaf6ab6b898e) |
+| Create condition | [`94ce8d72…`](https://preprod.cardanoscan.io/transaction/94ce8d724ec70c012b183e5496e9082156fd346578a23757d88719bc262fe0b9) |
+| Lock ADA, tokens and NFT | [`031a6735…`](https://preprod.cardanoscan.io/transaction/031a67358978be5cb6f1401b42a0ab6a9792e9c6a5fc9cfe5a0d8b724ed474b2) |
+| Heir claims part | [`c760a65f…`](https://preprod.cardanoscan.io/transaction/c760a65fe61a48464e3a482066ea7ab9a6864dc8db48e261fcd722e1389b31c0) |
+| Heir claims the rest, with the NFT | [`abf0e1d0…`](https://preprod.cardanoscan.io/transaction/abf0e1d032a59d89cf04d20cc1aed5d23b7eef596eddbfb59bf90e77ca9295f3) |
+
+Apart from the second verifier, and the participant or heir in the runs that say
+so, a single wallet account played every role.
 
 ## Repository layout
 
