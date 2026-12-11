@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Celebration } from "./Celebration";
 import { DealTerms } from "./DealTerms";
+import { OnChain } from "./OnChain";
 import { Gate } from "./Gate";
 import { Icon } from "./Icon";
 import { Loading } from "./Loading";
@@ -403,6 +404,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
         <summary>Ver las condiciones completas</summary>
         <DealTerms deal={deal} keyHash={session?.keyHash} />
       </details>
+      {session && <OnChain scripts={session.rewards.getScripts(deal.params)} />}
 
       {celebrate && <Celebration amount={celebrate} />}
       <div aria-live="polite">

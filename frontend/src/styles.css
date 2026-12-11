@@ -201,3 +201,7 @@ input[aria-invalid] { border-color: var(--bad); }
 @media (max-width: 640px) {
   nav { display: grid; grid-template-columns: 1fr 1fr; }
 }
+
+.proof div { margin: 8px 0; }
+.proof dt { font-size: .85rem; color: var(--muted); }
+.proof dd { margin: 0; font-family: ui-monospace, monospace; font-size: .78rem; overflow-wrap: anywhere; }
