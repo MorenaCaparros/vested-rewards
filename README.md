@@ -18,6 +18,7 @@ Built for the Cardano DevX Hackathon (10–13 December 2026).
 | Frontend, with your own provider key | [Run the app](#run-the-app-preprod): `just frontend` |
 | Build and tests | [Build and test](#build-and-test): `just build`, `just test` |
 | Pitch | [`docs/PITCH.pdf`](docs/PITCH.pdf) |
+| What we learned about the tools | [Developer notes](docs/DEVELOPER-NOTES.md) |
 | Pre-existing code | [What is new and what is not](#what-is-new-and-what-is-not) |
 
 ## What it does
