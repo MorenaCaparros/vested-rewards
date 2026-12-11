@@ -33,6 +33,8 @@ import {
   cancelParts,
   claimParts,
   lockParts,
+  requiredRemainder,
+  sortVestingBundle,
   vestingDatumToData,
   vestingScriptAddress,
   type VestingDatum,
@@ -84,8 +86,13 @@ export type VestedParams = {
 };
 
 /** The vesting terms. Times are POSIX milliseconds. */
+/** A native token or NFT locked along with the ada. Both ids are hex. */
+export type VestedToken = { policyId: string; assetName: string; total: bigint };
+
 export type VestingTerms = {
   lovelace: bigint;
+  /** Released over the same schedule. An NFT (total 1) comes out whole at `endTime`. */
+  tokens?: VestedToken[];
   startTime: number;
   endTime: number;
   /** Must be strictly after `endTime`. */
@@ -145,12 +152,26 @@ export function vestingDatumFor(
   return {
     beneficiary: { kind: "script", hash: scripts.gateHash },
     locker: { kind: "key", hash: params.locker },
-    vesting: [{ policyId: "", assetName: "", total: terms.lovelace }],
+    vesting: bundleOf(terms),
     startTime: terms.startTime,
     endTime: terms.endTime,
     recoveryTime: terms.recoveryTime,
   };
 }
+
+/** What a deal locks, in the order the library requires. */
+const bundleOf = (terms: VestingTerms): VestingDatum["vesting"] =>
+  sortVestingBundle([
+    { policyId: "", assetName: "", total: terms.lovelace },
+    ...(terms.tokens ?? []),
+  ]);
+
+/**
+ * The ada a UTxO holding tokens needs to exist: more than the library's default
+ * of 1.5 ada, and more for each token. Undefined keeps the default.
+ */
+export const minAdaFor = (datum: VestingDatum): bigint | undefined =>
+  datum.vesting.length > 1 ? 2_000_000n + 500_000n * BigInt(datum.vesting.length - 1) : undefined;
 
 /** Plutus data of a datum in a comparable form, whatever its CBOR encoding. */
 const normalized = (cbor: string) =>
@@ -158,17 +179,20 @@ const normalized = (cbor: string) =>
     typeof value === "bigint" ? value.toString() : value,
   );
 
-const lovelaceOf = (utxo: UTxO) =>
-  BigInt(utxo.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0");
+/** How much of one vested asset a UTxO holds. */
+export const holdingOf = (utxo: UTxO, asset: { policyId: string; assetName: string }): bigint => {
+  const unit = asset.policyId === "" ? "lovelace" : asset.policyId + asset.assetName;
+  return BigInt(utxo.output.amount.find((a) => a.unit === unit)?.quantity ?? "0");
+};
 
 /**
  * The vesting UTxOs of one deal. Anyone can lock funds that name a gate, so the
- * whole datum has to match. Among exact copies, the largest one that does not
- * exceed the deal's total comes first, so a dust copy cannot take its place.
+ * whole datum has to match. Among exact copies, those that do not exceed the
+ * deal's totals come first, the fullest one ahead (tokens before ada), so a dust
+ * copy cannot take its place.
  */
 export function matchVestingUtxos(utxos: UTxO[], datum: VestingDatum): UTxO[] {
   const expected = normalized(serializeData(vestingDatumToData(datum)));
-  const total = datum.vesting[0]!.total;
   const matches = (utxo: UTxO) => {
     try {
       return normalized(utxo.output.plutusData ?? "") === expected;
@@ -176,10 +200,17 @@ export function matchVestingUtxos(utxos: UTxO[], datum: VestingDatum): UTxO[] {
       return false;
     }
   };
-  const rank = (utxo: UTxO) => (lovelaceOf(utxo) <= total ? 0 : 1);
-  return utxos
-    .filter(matches)
-    .sort((a, b) => rank(a) - rank(b) || Number(lovelaceOf(b) - lovelaceOf(a)));
+  // Ada sorts first in the bundle; compare it last.
+  const assets = [...datum.vesting].reverse();
+  const over = (utxo: UTxO) => (assets.some((x) => holdingOf(utxo, x) > x.total) ? 1 : 0);
+  const fuller = (a: UTxO, b: UTxO) => {
+    for (const x of assets) {
+      const difference = holdingOf(b, x) - holdingOf(a, x);
+      if (difference !== 0n) return difference > 0n ? 1 : -1;
+    }
+    return 0;
+  };
+  return utxos.filter(matches).sort((a, b) => over(a) - over(b) || fuller(a, b));
 }
 
 /** The ledger's complaint when a stake credential is registered twice. */
@@ -194,10 +225,16 @@ export const isAlreadyRegistered = (error: unknown) =>
  * the difference from the claimant's own wallet.
  */
 export function assertClaimable(vestingUtxo: UTxO, terms: VestingTerms, atMs: number): void {
-  const length = BigInt(terms.endTime - terms.startTime);
-  const elapsed = BigInt(Math.min(Math.max(Math.floor(atMs) - terms.startTime, 0), Number(length)));
-  const unvested = terms.lovelace - (terms.lovelace * elapsed) / length;
-  if (lovelaceOf(vestingUtxo) <= unvested) {
+  const vesting = bundleOf(terms);
+  const required = requiredRemainder(
+    { vesting, startTime: terms.startTime, endTime: terms.endTime } as VestingDatum,
+    Math.floor(atMs),
+  );
+  const unvested = vesting.map((asset) => ({
+    held: holdingOf(vestingUtxo, asset),
+    must: required.find((r) => r.policyId === asset.policyId && r.assetName === asset.assetName)?.total ?? 0n,
+  }));
+  if (unvested.some((x) => x.held < x.must) || unvested.every((x) => x.held === x.must)) {
     throw new Error("Nothing to claim: this UTxO holds no more than what is still unvested.");
   }
 }
@@ -356,7 +393,8 @@ export class VestedRewards {
   lock = async (params: VestedParams, terms: VestingTerms): Promise<BuiltTx> => {
     const s = this.getScripts(params);
     const datum = vestingDatumFor(params, s, terms);
-    return this.builder.build(lockParts({ datum, networkId: this.networkId }), {
+    const parts = lockParts({ datum, networkId: this.networkId, minUtxoLovelace: minAdaFor(datum) });
+    return this.builder.build(parts, {
       payer: this.wallet,
     });
   };
@@ -477,6 +515,7 @@ export class VestedRewards {
         ...claimParts({
           vestingUtxo,
           datum,
+          minUtxoLovelace: minAdaFor(datum),
           validFrom: validFromMs,
           authorizer: { scriptCbor: s.gateScript, redeemer: mConStr0([]) },
         }),

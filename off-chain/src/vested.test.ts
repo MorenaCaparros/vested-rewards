@@ -81,3 +81,53 @@ describe("claiming", () => {
     expect(() => assertClaimable(holding("2"), terms, 1000)).not.toThrow();
   });
 });
+
+describe("deals that hold tokens", () => {
+  const policy = "ab".repeat(28);
+  const terms = {
+    lovelace: 10_000_000n,
+    tokens: [{ policyId: policy, assetName: "746f6b656e", total: 100n }],
+    startTime: 0,
+    endTime: 1000,
+    recoveryTime: 2000,
+  };
+  const datum: VestingDatum = {
+    beneficiary: { kind: "script", hash: "11".repeat(28) },
+    locker: { kind: "key", hash: "22".repeat(28) },
+    vesting: [
+      { policyId: "", assetName: "", total: terms.lovelace },
+      ...terms.tokens,
+    ],
+    startTime: 0,
+    endTime: 1000,
+    recoveryTime: 2000,
+  };
+  const holding = (lovelace: string, tokens?: string): UTxO => ({
+    input: { txHash: "00".repeat(32), outputIndex: 0 },
+    output: {
+      address: "",
+      amount: [
+        { unit: "lovelace", quantity: lovelace },
+        ...(tokens ? [{ unit: policy + "746f6b656e", quantity: tokens }] : []),
+      ],
+      plutusData: serializeData(vestingDatumToData(datum)),
+    },
+  });
+
+  it("is claimable once something vested, in ada or in tokens", () => {
+    expect(() => assertClaimable(holding("10000000", "100"), terms, 500)).not.toThrow();
+    expect(() => assertClaimable(holding("5000000", "100"), terms, 500)).not.toThrow();
+  });
+
+  it("is refused when a token is missing, so the claimant never makes it up", () => {
+    expect(() => assertClaimable(holding("10000000"), terms, 500)).toThrow(/Nothing to claim/);
+    expect(() => assertClaimable(holding("10000000", "10"), terms, 500)).toThrow(/Nothing to claim/);
+    expect(() => assertClaimable(holding("5000000", "50"), terms, 500)).toThrow(/Nothing to claim/);
+  });
+
+  it("puts the funds with the tokens ahead of a copy without them", () => {
+    const real = holding("6000000", "60");
+    const noTokens = holding("10000000");
+    expect(matchVestingUtxos([noTokens, real], datum)).toEqual([real, noTokens]);
+  });
+});

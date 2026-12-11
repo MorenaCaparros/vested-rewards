@@ -144,3 +144,23 @@ describe("milestones and committees in a link", () => {
     expect(rolesOf(rich, "55".repeat(28))).toEqual(["authority"]);
   });
 });
+
+describe("tokens in a link", () => {
+  const token = { policyId: "cd".repeat(28), assetName: "636f696e", total: 500n };
+  const rich: Deal = { ...deal, terms: { ...deal.terms, tokens: [token, { ...token, assetName: "", total: 1n }] } };
+
+  it("round-trips", () => {
+    expect(decodeDeal(encodeDeal(rich))).toEqual(rich);
+  });
+
+  it("refuses bad ids, amounts, repeats and too many", () => {
+    const refused = (tokens: unknown[]) =>
+      expect(() => decodeDeal(encodeDeal({ ...deal, terms: { ...deal.terms, tokens: tokens as never } }))).toThrow();
+    refused([{ ...token, policyId: "zz" }]);
+    refused([{ ...token, assetName: "abc" }]);
+    refused([{ ...token, total: 0n }]);
+    refused([{ ...token, total: -1n }]);
+    refused([token, token]);
+    refused([1, 2, 3, 4].map((n) => ({ ...token, assetName: `0${n}` })));
+  });
+});

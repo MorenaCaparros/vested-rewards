@@ -3,6 +3,7 @@
 
 import type { Deal } from "./deal";
 import { durationText } from "./terms";
+import { tokenName } from "./tokens";
 
 export function claimGuide(deal: Deal, link: string, notes = ""): string {
   const { params, terms } = deal;
@@ -16,6 +17,7 @@ export function claimGuide(deal: Deal, link: string, notes = ""): string {
     `CÓMO COBRAR: ${deal.title}`,
     "",
     `Hay ${ada} ADA (de la red de prueba "preprod") apartados para vos.`,
+    ...(terms.tokens ?? []).map((t) => `También: ${t.total} × ${tokenName(t.assetName)} (policy ${t.policyId}).`),
     when,
     `El dinero se libera de a poco hasta el ${date(terms.endTime)}.`,
     `IMPORTANTE: desde el ${date(terms.recoveryTime)}, quien lo creó puede retirar lo que no hayas cobrado.`,

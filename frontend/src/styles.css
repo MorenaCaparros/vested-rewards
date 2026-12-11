@@ -207,3 +207,8 @@ input[aria-invalid] { border-color: var(--bad); }
 .proof dd { margin: 0; font-family: ui-monospace, monospace; font-size: .78rem; overflow-wrap: anywhere; }
 
 textarea { width: 100%; font: inherit; padding: 8px; border-radius: 10px; resize: vertical; background: inherit; color: inherit; border: 1px solid var(--muted); }
+
+.token { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.token input[type=number] { width: 9rem; }
+.check { display: flex; gap: 8px; align-items: center; }
+.check input { width: auto; }

@@ -40,6 +40,14 @@ One engine, two uses:
 
 Whatever is not claimed returns to whoever funded it after the recovery time.
 
+A deal locks ada and, optionally, up to three native tokens or NFTs. All of them
+follow the same schedule; an NFT comes out whole at its end. Tokens are covered by
+a devnet test and have not been run on preprod.
+
+An inheritance can also come with a sheet for the heir, with a note of what else
+there is and where. The note only goes into the downloaded file, and the app
+refuses what looks like a recovery phrase, a private key or a password.
+
 ## How it works
 
 1. **Condition.** A one-shot NFT is minted and sent to the `condition` script with

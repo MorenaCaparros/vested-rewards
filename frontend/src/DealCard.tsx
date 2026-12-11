@@ -1,10 +1,11 @@
 import type { UTxO } from "@meshsdk/core";
-import { conditionFromUtxo, type ConditionState } from "@offchain/vested";
+import { conditionFromUtxo, holdingOf, minAdaFor, type ConditionState } from "@offchain/vested";
 import { useCallback, useEffect, useState } from "react";
 
 import { Celebration } from "./Celebration";
 import { DealTerms } from "./DealTerms";
 import { OnChain } from "./OnChain";
+import { shortPolicy, tokenName } from "./lib/tokens";
 import { Gate } from "./Gate";
 import { HeirSheet } from "./HeirSheet";
 import { Icon } from "./Icon";
@@ -44,6 +45,7 @@ type OnChain = {
   condition?: ConditionState;
   vestingUtxo?: UTxO;
   remaining: bigint;
+  remainingTokens: bigint[];
   deposits: number;
 };
 
@@ -96,6 +98,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
         remaining: BigInt(
           vestingUtxo?.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0",
         ),
+        remainingTokens: (deal.terms.tokens ?? []).map((t) => (vestingUtxo ? holdingOf(vestingUtxo, t) : 0n)),
       });
       setReadError("");
     } catch (err) {
@@ -139,9 +142,28 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   const claimed = chain?.vestingUtxo ? terms.lovelace - chain.remaining : 0n;
   // What a claim sent now would pay: the transaction is dated CLOCK_MARGIN back.
   const payable = vestedAt(terms, now - CLOCK_MARGIN);
-  const claimable = chain?.vestingUtxo && payable > claimed ? payable - claimed : 0n;
+  // What stays locked after claiming: the unvested part, and never less than the
+  // ada the output needs to exist. Nothing stays once the schedule has ended.
+  const final = now - CLOCK_MARGIN >= terms.endTime;
+  const floor = minAdaFor({ vesting: [{}, ...(terms.tokens ?? [])] } as never) ?? 1_500_000n;
+  const unvested = terms.lovelace - payable;
+  const keep = final ? 0n : unvested > floor ? unvested : floor;
+  const claimable = chain?.vestingUtxo && chain.remaining > keep ? chain.remaining - keep : 0n;
+  const tokens = (terms.tokens ?? []).map((t, i) => {
+    const held = chain?.remainingTokens[i] ?? 0n;
+    const locked = t.total - vestedAt(terms, now - CLOCK_MARGIN, t.total);
+    return {
+      ...t,
+      held,
+      claimable: chain?.vestingUtxo && held > locked ? held - locked : 0n,
+      missing: !!chain?.vestingUtxo && held < t.total - vestedAt(terms, now, t.total),
+    };
+  });
+  const tokensToClaim = tokens.filter((t) => t.claimable > 0n);
+  const nothingToClaim = claimable === 0n && tokensToClaim.length === 0;
   // Claims never leave less than what is still unvested, so this was never funded in full.
-  const underfunded = !!chain?.vestingUtxo && chain.remaining < terms.lovelace - vested;
+  const underfunded = !!chain?.vestingUtxo &&
+    (chain.remaining < terms.lovelace - vested || tokens.some((t) => t.missing));
   const pending = pendingLock(dealId(deal));
   const canFinish =
     roles.includes("locker") && !chain?.vestingUtxo && !!chain?.conditionUtxo &&
@@ -150,7 +172,8 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   const percent = Number((vested * 100n) / (terms.lovelace || 1n));
 
   const claim = async () => {
-    const amount = ada(claimable);
+    const amount = [ada(claimable), ...tokensToClaim.map((t) => `${t.claimable} ${tokenName(t.assetName)}`)]
+      .join(" + ");
     const done = await run("Cobrando…", async () =>
       send(session!, await session!.rewards.claim(
         params, terms, chain!.vestingUtxo!, chain!.conditionUtxo!, Date.now() - CLOCK_MARGIN)),
@@ -161,12 +184,12 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   const whyNot = !roles.includes("claimant") || !chain?.vestingUtxo || busy ? "" :
     underfunded ? "No se puede cobrar: el acuerdo tiene menos fondos de los que dice." :
     !gate?.open ? "Todavía no podés cobrar: el portón está cerrado." :
-    claimable === 0n ? "Ya cobraste todo lo liberado hasta ahora. Se libera más con el tiempo." : "";
+    nothingToClaim ? "Ya cobraste todo lo liberado hasta ahora. Se libera más con el tiempo." : "";
 
   // What this wallet could do now, said once for the summary on top.
   let todo: string | null = null;
   if (chain?.vestingUtxo) {
-    if (roles.includes("claimant") && gate?.open && claimable > 0n && !underfunded) {
+    if (roles.includes("claimant") && gate?.open && !nothingToClaim && !underfunded) {
       todo = "tenés un cobro disponible";
     } else if (roles.includes("authority") && chain.condition?.kind === "heartbeat" && gate?.open) {
       todo = "venció tu check-in: tu heredero ya puede cobrar";
@@ -292,6 +315,13 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
               : ada(roles.includes("claimant") ? (gate?.open && !underfunded ? claimable : 0n) : vested)}
           </p>
           )}
+          {tokens.map((t) => (
+            <p className="muted" key={t.policyId + t.assetName}>
+              + {t.total.toString()} × <strong>{tokenName(t.assetName)}</strong> ({shortPolicy(t.policyId)})
+              {chain?.vestingUtxo && ` · quedan ${t.held}`}
+              {roles.includes("claimant") && gate?.open && t.claimable > 0n && ` · podés cobrar ${t.claimable}`}
+            </p>
+          ))}
           <div className="stats">
             <div><small>Total</small>{ada(terms.lovelace)}</div>
             {chain?.vestingUtxo && <div><small>Bloqueado</small>{ada(chain.remaining)}</div>}
@@ -348,8 +378,8 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
           <div className="row">
             {roles.includes("claimant") && chain.vestingUtxo && (
               <button className="primary" onClick={claim}
-                disabled={!!busy || !gate?.open || claimable === 0n || underfunded}>
-                {gate?.open ? `Cobrar ${ada(claimable)}` : "Cobrar"}
+                disabled={!!busy || !gate?.open || nothingToClaim || underfunded}>
+                {gate?.open ? `Cobrar ${ada(claimable)}${tokensToClaim.length ? " + tokens" : ""}` : "Cobrar"}
               </button>
             )}
             {roles.includes("authority") && chain.condition?.kind === "attested" && (

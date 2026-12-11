@@ -7,6 +7,7 @@ import {
 } from "./lib/deal";
 import { registerAndLock } from "./lib/lock";
 import { AddressInput } from "./AddressInput";
+import { TokenPicker } from "./TokenPicker";
 import { friendly } from "./lib/friendly";
 import { Timeline } from "./Timeline";
 
@@ -40,6 +41,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
   const [threshold, setThreshold] = useState("2");
   const [ada, setAda] = useState("100");
   const [duration, setDuration] = useState("30");
+  const [tokens, setTokens] = useState<Record<string, string>>({});
   const [unit, setUnit] = useState<Unit>("minutos");
   const [milestones, setMilestones] = useState([{ name: "", criteria: "" }]);
   const [grace, setGrace] = useState("10");
@@ -74,6 +76,11 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
         criteria: m.criteria.trim(),
       }));
 
+      const locked = Object.entries(tokens).map(([unit, quantity]) => {
+        if (!/^[1-9][0-9]*$/.test(quantity)) throw new Error("Revisá las cantidades de los tokens.");
+        return { policyId: unit.slice(0, 56), assetName: unit.slice(56), total: BigInt(quantity) };
+      });
+
       const seed = await session.rewards.selectSeed();
       const now = Date.now();
       const deal: Deal = {
@@ -92,6 +99,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
             : { kind: "inactivity", graceMs: Number(grace) * UNITS[unit] },
         },
         terms: {
+          ...(locked.length > 0 && { tokens: locked }),
           lovelace,
           startTime: now,
           endTime: now + length,
@@ -185,6 +193,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
           )}
         </fieldset>
       )}
+      <TokenPicker session={session} chosen={tokens} onChange={setTokens} />
       <div className="row">
         <label>
           Monto (ADA)

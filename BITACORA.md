@@ -35,6 +35,11 @@ pasando el código de firma por la app. Ambas en el README.
 Visto: crear un acuerdo justo después de enviar fondos puede dar rechazo del ledger (probablemente
 saldo ya gastado; no confirmado). Reintentar minutos después funcionó.
 
+### Tokens, NFT, mapa de bienes y Linux
+Un acuerdo puede bloquear hasta 3 tokens o NFT además de ADA (probado en devnet, 26/26; falta
+preprod). Hoja del heredero con mapa de bienes que rechaza frases, claves y contraseñas.
+Panel "Verificar en la cadena". CI en GitHub: `just build` y `just test` pasan en Linux.
+
 ### Beneficiario en otra cuenta
 Cobro de 20 tADA desde una cuenta distinta, entrando por el link de invitación. La prueba
 mostró que el link no mostraba nada desde el rediseño (`66fd10f`); arreglado en `a7d1446`.

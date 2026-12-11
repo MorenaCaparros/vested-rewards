@@ -31,6 +31,8 @@ type Wire = {
   r: number;
   q: [string, number, number, number];
   m?: [string, string][];
+  /** Tokens locked with the ada: policy id, asset name, quantity. */
+  x?: [string, string, string][];
   /** Several verifiers: how many must sign, then their key hashes. */
   g?: [number, ...string[]];
 };
@@ -59,6 +61,9 @@ export function encodeDeal(deal: Deal): string {
     l: params.locker,
     r: params.rule.kind === "milestones" ? params.rule.required : params.rule.graceMs,
     q: [terms.lovelace.toString(), terms.startTime, terms.endTime, terms.recoveryTime],
+    ...(terms.tokens?.length && {
+      x: terms.tokens.map((t) => [t.policyId, t.assetName, t.total.toString()] as [string, string, string]),
+    }),
     ...(deal.milestones && { m: deal.milestones.map((m) => [m.name, m.criteria] as [string, string]) }),
     ...(params.committee && {
       g: [params.committee.threshold, ...params.committee.members] as [number, ...string[]],
@@ -83,6 +88,7 @@ const count = (value: unknown): number => {
 
 export const MAX_MILESTONES = 12;
 export const MAX_VERIFIERS = 5;
+export const MAX_TOKENS = 3;
 
 const damaged = () => new Error("El link está incompleto o dañado.");
 
@@ -108,6 +114,21 @@ function committeeOf(wire: Wire): VestedParams["committee"] {
   return { members, threshold: count(threshold) };
 }
 
+function tokensOf(wire: Wire): VestingTerms["tokens"] {
+  if (wire.x === undefined) return undefined;
+  if (!Array.isArray(wire.x) || wire.x.length < 1 || wire.x.length > MAX_TOKENS) throw damaged();
+  const tokens = wire.x.map((entry) => {
+    const [policyId, assetName, total] = Array.isArray(entry) ? entry : [];
+    if (typeof assetName !== "string" || !/^(?:[0-9a-f]{2}){0,32}$/.test(assetName) ||
+        typeof total !== "string" || !/^[1-9][0-9]{0,18}$/.test(total)) {
+      throw damaged();
+    }
+    return { policyId: hex(policyId, 56), assetName, total: BigInt(total) };
+  });
+  if (new Set(tokens.map((t) => t.policyId + t.assetName)).size !== tokens.length) throw damaged();
+  return tokens;
+}
+
 export function decodeDeal(code: string): Deal {
   let wire: Wire;
   try {
@@ -122,6 +143,7 @@ export function decodeDeal(code: string): Deal {
     wire.k === "campaign"
       ? { kind: "milestones", required: count(wire.r) }
       : { kind: "inactivity", graceMs: count(wire.r) };
+  const tokens = tokensOf(wire);
   const milestones = milestonesOf(wire);
   const committee = committeeOf(wire);
   return {
@@ -138,6 +160,7 @@ export function decodeDeal(code: string): Deal {
       ...(committee && { committee }),
     },
     terms: {
+      ...(tokens && { tokens }),
       lovelace: BigInt(String(wire.q?.[0]).replace(/[^0-9]/g, "") || "0"),
       startTime: count(wire.q?.[1]),
       endTime: count(wire.q?.[2]),
@@ -234,11 +257,11 @@ export function rolesOf(deal: Deal, keyHash: string): Role[] {
 }
 
 /** How much of `total` has vested at `now`: linear between start and end. */
-export function vestedAt(terms: VestingTerms, now: number): bigint {
+export function vestedAt(terms: VestingTerms, now: number, total = terms.lovelace): bigint {
   if (now <= terms.startTime) return 0n;
-  if (now >= terms.endTime) return terms.lovelace;
+  if (now >= terms.endTime) return total;
   return (
-    (terms.lovelace * BigInt(Math.floor(now - terms.startTime))) /
+    (total * BigInt(Math.floor(now - terms.startTime))) /
     BigInt(terms.endTime - terms.startTime)
   );
 }

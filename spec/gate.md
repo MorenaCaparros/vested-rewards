@@ -99,3 +99,14 @@ Parameters: `utxo_ref`, `token_name`. Mints exactly one token named `token_name`
 - **Anyone can lock funds that name a gate.** The app only shows vesting UTxOs whose whole datum matches the deal.
 - **A condition UTxO is permanent.** Its few ADA stay locked for good.
 - The contracts-library is a pre-release and has not been audited.
+
+## Tokens and NFTs
+
+The vesting bundle may hold up to three native assets besides ada. The gate does
+not look at amounts, so no validator changed. Off chain:
+
+- The bundle is ordered as the library requires, and a claim leaves at least
+  2 ada plus 0.5 ada per extra asset on the continuing output.
+- A claim is refused when the UTxO holds less of any asset than is still
+  unvested, so the claimant never makes up the difference.
+

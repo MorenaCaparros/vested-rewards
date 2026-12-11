@@ -3,7 +3,8 @@ import { durationText, WARNING_TEXT, warningsFor } from "./lib/terms";
 
 const date = (ms: number) => new Date(ms).toLocaleString("es-AR", { hourCycle: "h23" });
 
-/** Everything that decides who gets paid and when, with full key hashes. */
+/** Everything that decides who gets paid and when, with full key hashes. */import { tokenName } from "./lib/tokens";
+
 export function DealTerms({ deal, keyHash }: { deal: Deal; keyHash?: string }) {
   const { params, terms } = deal;
   const { rule } = params;
@@ -18,7 +19,17 @@ export function DealTerms({ deal, keyHash }: { deal: Deal; keyHash?: string }) {
     <>
       <dl className="terms">
         <dt>Monto</dt>
-        <dd>{(Number(terms.lovelace) / 1_000_000).toLocaleString("es-AR")} ADA</dd>
+        <dd>
+          {(Number(terms.lovelace) / 1_000_000).toLocaleString("es-AR")} ADA
+          {terms.tokens?.map((t) => (
+            <div key={t.policyId + t.assetName}>
+              {t.total.toString()} × {tokenName(t.assetName)} <small>policy {t.policyId}</small>
+            </div>
+          ))}
+          {terms.tokens && (
+            <small>El nombre de un token lo elige quien lo crea: compará el policy id.</small>
+          )}
+        </dd>
         <dt>{campaign ? "Cobra (participante)" : "Cobra (heredero)"}</dt>
         <dd>{party(params.claimant)}</dd>
         <dt>{campaign ? "Verifica los hitos" : "Da señales de vida"}</dt>
