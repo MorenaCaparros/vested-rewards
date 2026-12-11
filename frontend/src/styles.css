@@ -205,3 +205,5 @@ input[aria-invalid] { border-color: var(--bad); }
 .proof div { margin: 8px 0; }
 .proof dt { font-size: .85rem; color: var(--muted); }
 .proof dd { margin: 0; font-family: ui-monospace, monospace; font-size: .78rem; overflow-wrap: anywhere; }
+
+textarea { width: 100%; font: inherit; padding: 8px; border-radius: 10px; resize: vertical; background: inherit; color: inherit; border: 1px solid var(--muted); }

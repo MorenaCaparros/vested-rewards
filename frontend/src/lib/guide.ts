@@ -4,7 +4,7 @@
 import type { Deal } from "./deal";
 import { durationText } from "./terms";
 
-export function claimGuide(deal: Deal, link: string): string {
+export function claimGuide(deal: Deal, link: string, notes = ""): string {
   const { params, terms } = deal;
   const ada = (Number(terms.lovelace) / 1_000_000).toLocaleString("es-AR");
   const date = (ms: number) => new Date(ms).toLocaleString("es-AR", { hourCycle: "h23" });
@@ -28,6 +28,7 @@ export function claimGuide(deal: Deal, link: string): string {
     "4. Conectá la wallet. Cuando el portón esté abierto, tocá «Cobrar» y firmá.",
     "",
     "Nadie legítimo te va a pedir tu frase de recuperación ni tu contraseña.",
+    ...(notes.trim() ? ["", "QUÉ MÁS HAY Y DÓNDE (escrito por quien creó el acuerdo)", notes.trim()] : []),
     "",
   ].join("\n");
 }

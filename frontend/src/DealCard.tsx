@@ -6,6 +6,7 @@ import { Celebration } from "./Celebration";
 import { DealTerms } from "./DealTerms";
 import { OnChain } from "./OnChain";
 import { Gate } from "./Gate";
+import { HeirSheet } from "./HeirSheet";
 import { Icon } from "./Icon";
 import { Loading } from "./Loading";
 import { Milestones } from "./Milestones";
@@ -23,7 +24,6 @@ import {
   type Role,
 } from "./lib/deal";
 import { friendly } from "./lib/friendly";
-import { claimGuide } from "./lib/guide";
 import { registerAndLock } from "./lib/lock";
 import { Ring } from "./Ring";
 import { Signatures } from "./Signatures";
@@ -405,6 +405,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
         <DealTerms deal={deal} keyHash={session?.keyHash} />
       </details>
       {session && <OnChain scripts={session.rewards.getScripts(deal.params)} />}
+      {deal.template === "inheritance" && <HeirSheet deal={deal} link={link} />}
 
       {celebrate && <Celebration amount={celebrate} />}
       <div aria-live="polite">
@@ -425,12 +426,6 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
           <button className="link"
             onClick={() => download("recordatorio.ics", calendarFile({ id, ...reminder }), "text/calendar")}>
             Agregar recordatorio al calendario
-          </button>
-        )}
-        {deal.template === "inheritance" && (
-          <button className="link"
-            onClick={() => download("como-cobrar.txt", claimGuide(deal, link()), "text/plain;charset=utf-8")}>
-            Hoja para el heredero
           </button>
         )}
         <button className="link" onClick={() => { refreshFromChain(); void refresh(); }}>Actualizar</button>
