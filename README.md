@@ -207,8 +207,20 @@ as a code inside the app.
 | Lock 20 ADA | [`e25a9a8d…`](https://preprod.cardanoscan.io/transaction/e25a9a8db864f7f243827c623ebad57f002dfe70cd80f8af2eac6c560e8190e4) |
 | Both verifiers attest the milestone | [`4a90d9f4…`](https://preprod.cardanoscan.io/transaction/4a90d9f4df3bce21aec020ac19d8de52a942db065afc3912a7a41f1336fd30ab) |
 
-Except for the second verifier in this last run, a single wallet account played
-every role.
+### Campaign claimed by a separate account
+
+One account funded and attested; another opened the invitation link, saved the
+deal and claimed.
+
+| Step | Transaction |
+|---|---|
+| Create condition | [`8e095062…`](https://preprod.cardanoscan.io/transaction/8e0950622a08c14038a9711982ab6d448844e7b5426b1da2a63202273330abc5) |
+| Lock 20 ADA | [`ea442d1f…`](https://preprod.cardanoscan.io/transaction/ea442d1f678e016f04cb2cc5e70c113f4b789b345625e45007c84e60e277984c) |
+| Attest the milestone | [`8cddf598…`](https://preprod.cardanoscan.io/transaction/8cddf5988c7d774964892ac1d970e512b2a3b2f80b7b4f27bd667fe0833b1e62) |
+| The participant claims 20 ADA | [`02a692ca…`](https://preprod.cardanoscan.io/transaction/02a692caec258d73147dd093187f6ca17611ac3de692b46a39fc39d2f9bd5729) |
+
+Apart from the second verifier and the participant in these last two runs, a
+single wallet account played every role.
 
 ## Repository layout
 

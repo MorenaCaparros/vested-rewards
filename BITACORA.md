@@ -35,6 +35,10 @@ pasando el código de firma por la app. Ambas en el README.
 Visto: crear un acuerdo justo después de enviar fondos puede dar rechazo del ledger (probablemente
 saldo ya gastado; no confirmado). Reintentar minutos después funcionó.
 
+### Beneficiario en otra cuenta
+Cobro de 20 tADA desde una cuenta distinta, entrando por el link de invitación. La prueba
+mostró que el link no mostraba nada desde el rediseño (`66fd10f`); arreglado en `a7d1446`.
+
 ### PWA y demo publicada
 App instalable, recordatorios al calendario, hoja para el heredero y pitch en PDF.
 Demo en https://morenacaparros.github.io/vested-rewards/ (rama `gh-pages`, compilada desde un
