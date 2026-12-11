@@ -42,6 +42,7 @@ to unfinished work. Inheritance is the second, and needs more trust to be earned
 ## What works today (preprod)
 
 - Named milestones and, optionally, several verifiers who sign together (tested on preprod).
+- Tokens and NFTs can be locked along with the ada (tested on preprod).
 - Both uses, end to end, with a real wallet: lock, attest, claim, check in, recover.
 - Validator tests, and end-to-end tests on a local devnet.
 - An adversarial review of contracts, transactions and app, with its fixes.

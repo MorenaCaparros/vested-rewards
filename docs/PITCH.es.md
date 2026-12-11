@@ -45,6 +45,7 @@ más confianza.
 ## Qué funciona hoy (preprod)
 
 - Hitos con nombre y, si se quiere, varios verificadores que firman juntos (probado en preprod).
+- Además de ADA se pueden bloquear tokens y NFT (probado en preprod).
 - Los dos usos, de punta a punta y con una wallet real: bloquear, atestiguar, cobrar,
   hacer check-in y recuperar.
 - Tests de los validadores y tests de punta a punta en una devnet local.
