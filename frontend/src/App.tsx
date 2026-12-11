@@ -120,6 +120,22 @@ export function App() {
         </section>
       )}
 
+      {invite && (
+        <section className="card" aria-labelledby="invite-title">
+          <h2 id="invite-title">Te invitaron a: {invite.title}</h2>
+          <p className="muted">
+            El título lo escribió quien mandó el link. Revisá las condiciones antes de guardarlo.
+          </p>
+          <DealTerms deal={invite} keyHash={session?.keyHash} />
+          <div className="row">
+            <button className="primary" onClick={() => { setDeals(saveDeal(invite)); setInvite(null); }}>
+              Guardar en mis acuerdos
+            </button>
+            <button onClick={() => setInvite(null)}>Descartar</button>
+          </div>
+        </section>
+      )}
+
       {session && tab === "deals" && pending.length > 0 && (
         <section className="card today">
           <h2>Para hacer ahora</h2>
