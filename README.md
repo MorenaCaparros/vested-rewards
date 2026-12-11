@@ -8,6 +8,18 @@ Built for the Cardano DevX Hackathon (10–13 December 2026).
 
 - **Morena Caparrós** ([@MorenaCaparros](https://github.com/MorenaCaparros)), solo participant
 
+## Where to find each requirement
+
+| Requirement | Where |
+|---|---|
+| Validators (Aiken) | [`on-chain/validators`](on-chain/validators): `gate`, `condition`, `condition_nft`, `committee` |
+| Use of contracts-library | Its linear vesting holds the funds; [`vested.ts`](off-chain/src/vested.ts) sets our gate as the beneficiary |
+| Preprod addresses, policy IDs and transactions | [Preprod deployment](#preprod-deployment) |
+| Frontend, with your own provider key | [Run the app](#run-the-app-preprod): `just frontend` |
+| Build and tests | [Build and test](#build-and-test): `just build`, `just test` |
+| Pitch | [`docs/PITCH.pdf`](docs/PITCH.pdf) |
+| Pre-existing code | [What is new and what is not](#what-is-new-and-what-is-not) |
+
 ## What it does
 
 A linear vesting answers *when* money can be claimed. It does not answer *whether*

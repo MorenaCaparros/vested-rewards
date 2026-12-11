@@ -23,6 +23,13 @@ cadena.
 
 Nadie guarda los fondos por los usuarios, y la app no tiene servidor.
 
+## Qué lo distingue
+
+- **Un motor, dos usos.** Los hitos y las señales de vida son dos reglas para el mismo portón.
+- **Herencia sin entregar las claves.** Quien hereda no recibe nada mientras el titular siga dando señales.
+- **Usa el vesting estándar tal como está.** La condición se agrega desde afuera, sin modificar
+  el contrato de la librería.
+
 ## Quién lo usaría y quién paga
 
 | Cliente | Para qué | Ingreso |

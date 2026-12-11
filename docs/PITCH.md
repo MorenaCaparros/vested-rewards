@@ -21,6 +21,13 @@ The gate lets the claimant through only while a rule holds on chain.
 
 Nobody holds the funds for the users, and the app has no server.
 
+## What makes it different
+
+- **One engine, two uses.** Milestones and a dead-man check-in are two rules for the same gate.
+- **Inheritance without handing over keys.** The heir gets nothing while the owner keeps checking in.
+- **Reuses the standard vesting as it is.** The condition is added from outside, so the library's
+  contract is not forked.
+
 ## Who would use it, and who pays
 
 | Customer | Use | Revenue |
