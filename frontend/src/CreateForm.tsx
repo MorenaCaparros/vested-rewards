@@ -6,6 +6,8 @@ import {
   type Deal, type Template,
 } from "./lib/deal";
 import { registerAndLock } from "./lib/lock";
+import { deserializeAddress } from "@meshsdk/core";
+
 import { AddressInput } from "./AddressInput";
 import { TokenPicker } from "./TokenPicker";
 import { friendly } from "./lib/friendly";
@@ -42,6 +44,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
   const [ada, setAda] = useState("100");
   const [duration, setDuration] = useState("30");
   const [tokens, setTokens] = useState<Record<string, string>>({});
+  const [staking, setStaking] = useState(true);
   const [unit, setUnit] = useState<Unit>("minutos");
   const [milestones, setMilestones] = useState([{ name: "", criteria: "" }]);
   const [grace, setGrace] = useState("10");
@@ -81,6 +84,9 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
         return { policyId: unit.slice(0, 56), assetName: unit.slice(56), total: BigInt(quantity) };
       });
 
+      const [reward] = staking ? await session.wallet.getRewardAddresses() : [];
+      const stake = reward ? deserializeAddress(reward).stakeCredentialHash : "";
+
       const seed = await session.rewards.selectSeed();
       const now = Date.now();
       const deal: Deal = {
@@ -93,6 +99,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
           authority: campaign ? members[0]! : session.keyHash,
           ...(members.length > 1 && { committee: { members, threshold: needed } }),
           claimant: keyHashOf(claimant),
+          ...(stake && { stake }),
           locker: session.keyHash,
           rule: campaign
             ? { kind: "milestones", required: named.length }
@@ -194,6 +201,13 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
         </fieldset>
       )}
       <TokenPicker session={session} chosen={tokens} onChange={setTokens} />
+      <label className="check">
+        <input type="checkbox" checked={staking} onChange={(e) => setStaking(e.target.checked)} />
+        <span>
+          Que mis ADA sigan haciendo staking mientras están bloqueados. Las recompensas son mías, si mi
+          wallet ya delega a un pool.
+        </span>
+      </label>
       <div className="row">
         <label>
           Monto (ADA)

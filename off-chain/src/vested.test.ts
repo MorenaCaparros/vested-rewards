@@ -8,6 +8,7 @@ import {
   assertClaimable,
   conditionToData,
   matchVestingUtxos,
+  messageLines,
   type ConditionState,
 } from "./vested.js";
 
@@ -129,5 +130,14 @@ describe("deals that hold tokens", () => {
     const real = holding("6000000", "60");
     const noTokens = holding("10000000");
     expect(matchVestingUtxos([noTokens, real], datum)).toEqual([real, noTokens]);
+  });
+});
+
+describe("receipt notes", () => {
+  it("cuts by bytes, not characters, and keeps the text", () => {
+    const text = "Entrega: https://example.org/informe — ñandú ".repeat(4);
+    const lines = messageLines(text);
+    expect(lines.join("")).toBe(text);
+    for (const line of lines) expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(64);
   });
 });

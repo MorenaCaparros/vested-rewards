@@ -31,6 +31,8 @@ type Wire = {
   r: number;
   q: [string, number, number, number];
   m?: [string, string][];
+  /** Stake key hash the locked funds are delegated with. */
+  w?: string;
   /** Tokens locked with the ada: policy id, asset name, quantity. */
   x?: [string, string, string][];
   /** Several verifiers: how many must sign, then their key hashes. */
@@ -61,6 +63,7 @@ export function encodeDeal(deal: Deal): string {
     l: params.locker,
     r: params.rule.kind === "milestones" ? params.rule.required : params.rule.graceMs,
     q: [terms.lovelace.toString(), terms.startTime, terms.endTime, terms.recoveryTime],
+    ...(params.stake && { w: params.stake }),
     ...(terms.tokens?.length && {
       x: terms.tokens.map((t) => [t.policyId, t.assetName, t.total.toString()] as [string, string, string]),
     }),
@@ -158,6 +161,7 @@ export function decodeDeal(code: string): Deal {
       locker: hex(wire.l, 56),
       rule,
       ...(committee && { committee }),
+      ...(wire.w !== undefined && { stake: hex(wire.w, 56) }),
     },
     terms: {
       ...(tokens && { tokens }),

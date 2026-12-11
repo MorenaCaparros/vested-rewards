@@ -30,6 +30,15 @@ export function DealTerms({ deal, keyHash }: { deal: Deal; keyHash?: string }) {
             <small>El nombre de un token lo elige quien lo crea: compará el policy id.</small>
           )}
         </dd>
+        {params.stake && (
+          <>
+            <dt>Staking de lo bloqueado</dt>
+            <dd>
+              <code>{params.stake}</code>
+              <small>Las recompensas van a quien tiene esta clave de staking.</small>
+            </dd>
+          </>
+        )}
         <dt>{campaign ? "Cobra (participante)" : "Cobra (heredero)"}</dt>
         <dd>{party(params.claimant)}</dd>
         <dt>{campaign ? "Verifica los hitos" : "Da señales de vida"}</dt>

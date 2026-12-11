@@ -11,6 +11,7 @@ import {
   integer,
   ISubmitter,
   mConStr0,
+  metadata,
   mConStr1,
   mint,
   NetworkInput,
@@ -21,6 +22,7 @@ import {
   deserializeAddress,
   list,
   serializeData,
+  serializePlutusScript,
   serializeRewardAddress,
   spend,
   stringToHex,
@@ -36,6 +38,7 @@ import {
   requiredRemainder,
   sortVestingBundle,
   vestingDatumToData,
+  vestingScript,
   vestingScriptAddress,
   type VestingDatum,
 } from "@contracts-library/meshjs";
@@ -67,6 +70,12 @@ export type ConditionState =
 
 /** Where the vesting, the gate and the condition are tied together. */
 export type VestedParams = {
+  /**
+   * Stake key hash the locked funds are delegated with, usually the funder's, so
+   * their ada keeps earning for them while locked. The library's vesting keeps
+   * the whole address, stake part included, on every claim.
+   */
+  stake?: string;
   /** The wallet UTxO the condition NFT is minted against (one-shot). */
   seed: { txHash: string; outputIndex: number };
   /** Name of the condition NFT, as plain text. */
@@ -213,6 +222,17 @@ export function matchVestingUtxos(utxos: UTxO[], datum: VestingDatum): UTxO[] {
   return utxos.filter(matches).sort((a, b) => over(a) - over(b) || fuller(a, b));
 }
 
+/** Text cut into pieces of at most 64 bytes, as transaction metadata requires. */
+export function messageLines(text: string): string[] {
+  const encoder = new TextEncoder();
+  const lines: string[] = [""];
+  for (const char of text) {
+    if (encoder.encode(lines.at(-1) + char).length > 64) lines.push(char);
+    else lines[lines.length - 1] += char;
+  }
+  return lines;
+}
+
 /** The ledger's complaint when a stake credential is registered twice. */
 export const isAlreadyRegistered = (error: unknown) =>
   /StakeKeyRegistered|StakeKeyAlreadyRegistered|already\s*registered/i.test(
@@ -332,7 +352,9 @@ export class VestedRewards {
       gateScript,
       gateHash,
       gateRewardAddress: serializeRewardAddress(gateHash, true, this.networkId),
-      vestingAddress: vestingScriptAddress(this.networkId),
+      vestingAddress: params.stake
+        ? serializePlutusScript(vestingScript(), params.stake, this.networkId).address
+        : vestingScriptAddress(this.networkId),
     };
   }
 
@@ -393,7 +415,18 @@ export class VestedRewards {
   lock = async (params: VestedParams, terms: VestingTerms): Promise<BuiltTx> => {
     const s = this.getScripts(params);
     const datum = vestingDatumFor(params, s, terms);
-    const parts = lockParts({ datum, networkId: this.networkId, minUtxoLovelace: minAdaFor(datum) });
+    // Also checks the schedule and the bundle.
+    let parts = lockParts({ datum, networkId: this.networkId, minUtxoLovelace: minAdaFor(datum) });
+    if (params.stake) {
+      // Same value and datum, at the address that carries the stake key.
+      const value = datum.vesting.map((a) => ({
+        unit: a.policyId === "" ? "lovelace" : a.policyId + a.assetName,
+        quantity: a.total.toString(),
+      }));
+      parts = [
+        output({ address: s.vestingAddress, value, datum: { type: "inline", data: vestingDatumToData(datum) } }),
+      ];
+    }
     return this.builder.build(parts, {
       payer: this.wallet,
     });
@@ -410,6 +443,8 @@ export class VestedRewards {
     window: { untilMs: number; fromMs?: number },
     /** For a committee: the members who are going to sign, this wallet first. */
     signers: string[] = [params.authority],
+    /** A public, permanent note, such as where the delivered work can be seen. */
+    receipt = "",
   ): Promise<BuiltTx> => {
     const s = this.getScripts(params);
     return this.builder.build(
@@ -427,6 +462,10 @@ export class VestedRewards {
           label: "condition-next",
         }),
         ...signers.map((keyHash) => guard.pubKey({ keyHash })),
+        // CIP-20 message, which explorers show with the transaction.
+        ...(receipt.trim()
+          ? [metadata({ metadataLabel: 674, value: { msg: messageLines(receipt.trim()) } })]
+          : []),
         validity(
           window.fromMs === undefined
             ? { until: window.untilMs }

@@ -212,7 +212,8 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
     run(label, async () =>
       send(session!, await session!.rewards.updateCondition(
         params, chain!.conditionUtxo!, next, { untilMs: Date.now() + 10 * 60_000 },
-        committee ? [session!.keyHash] : undefined)),
+        committee ? [session!.keyHash] : undefined,
+        next.kind === "attested" ? receipt : "")),
     );
 
   const { committee } = params;
@@ -220,6 +221,8 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   const nextMilestone = deal.milestones?.[attested];
 
   /** Start an attestation that others still have to sign. */
+  const [receipt, setReceipt] = useState("");
+
   const requestSignatures = async () => {
     setError("");
     setBusy("Preparando la atestiguación…");
@@ -228,7 +231,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
       const signers = [session!.keyHash, ...others.slice(0, committee!.threshold - 1)];
       const built = await session!.rewards.updateCondition(
         params, chain!.conditionUtxo!, { kind: "attested", count: attested + 1 },
-        { untilMs: Date.now() + 6 * 60 * 60_000 }, signers,
+        { untilMs: Date.now() + 6 * 60 * 60_000 }, signers, receipt,
       );
       await built.sign();
       setRequest({ code: built.partialTx, missing: built.missing.length });
@@ -383,6 +386,11 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
                 disabled={!!busy || !gate?.open || nothingToClaim || underfunded}>
                 {gate?.open ? `Cobrar ${ada(claimable)}${tokensToClaim.length ? " + tokens" : ""}` : "Cobrar"}
               </button>
+            )}
+            {roles.includes("authority") && chain.condition?.kind === "attested" && (
+              <input value={receipt} maxLength={200} onChange={(e) => setReceipt(e.target.value)}
+                aria-label="Link o referencia de lo entregado"
+                placeholder="Link de lo entregado (queda público para siempre)" />
             )}
             {roles.includes("authority") && chain.condition?.kind === "attested" && (
               <button disabled={!!busy}
