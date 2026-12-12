@@ -1,7 +1,8 @@
+import { t } from "./lib/i18n";
 const COLORS = ["#ffb020", "#ff5d8f", "#7c5cff", "#22c3a6", "#3b82f6"];
 
 /** Coins and confetti for a claim that went through. */
-export function Celebration({ amount, note = "¡Cobrado! Ya está en tu wallet." }: { amount: string; note?: string }) {
+export function Celebration({ amount, note = t("¡Cobrado! Ya está en tu wallet.", "Collected! It is in your wallet now.") }: { amount: string; note?: string }) {
   return (
     <div className="celebration" role="status">
       <div className="confetti" aria-hidden="true">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import { t } from "./lib/i18n";
 import type { Session } from "./lib/chain";
 import { MAX_TOKENS } from "./lib/deal";
 import { heldTokens, shortPolicy, tokenName, type Held } from "./lib/tokens";
@@ -22,16 +23,16 @@ export function TokenPicker({ session, chosen, onChange }: {
   const full = Object.keys(chosen).length >= MAX_TOKENS;
   return (
     <details onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>Sumar tokens o NFT (opcional)</summary>
+      <summary>{t("Sumar tokens o NFT (opcional)", "Add tokens or NFTs (optional)")}</summary>
       {!session ? (
-        <p className="help">Conectá tu wallet para ver tus tokens.</p>
+        <p className="help">{t("Conectá tu wallet para ver tus tokens.", "Connect your wallet to see your tokens.")}</p>
       ) : !held ? (
-        <p className="help">Leyendo tu wallet…</p>
+        <p className="help">{t("Leyendo tu wallet…", "Reading your wallet…")}</p>
       ) : held.length === 0 ? (
-        <p className="help">Esta cuenta no tiene tokens ni NFT.</p>
+        <p className="help">{t("Esta cuenta no tiene tokens ni NFT.", "This account has no tokens or NFTs.")}</p>
       ) : (
         <>
-          <p className="help">Hasta {MAX_TOKENS}. Un NFT se entrega entero recién al final del plazo.</p>
+          <p className="help">{t(`Hasta ${MAX_TOKENS}. Un NFT se entrega entero recién al final del plazo.`, `Up to ${MAX_TOKENS}. An NFT is delivered whole only at the end of the schedule.`)}</p>
           {held.slice(0, 50).map((token) => {
             const unit = token.policyId + token.assetName;
             const picked = unit in chosen;
@@ -51,7 +52,7 @@ export function TokenPicker({ session, chosen, onChange }: {
                 </label>
                 {picked && token.quantity > 1n && (
                   <input type="number" min="1" max={token.quantity.toString()} step="1" required
-                    aria-label={`Cantidad de ${tokenName(token.assetName)}`} value={chosen[unit]}
+                    aria-label={t(`Cantidad de ${tokenName(token.assetName)}`, `Amount of ${tokenName(token.assetName)}`)} value={chosen[unit]}
                     onChange={(e) => onChange({ ...chosen, [unit]: e.target.value })} />
                 )}
               </div>

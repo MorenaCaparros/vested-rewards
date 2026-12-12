@@ -25,6 +25,7 @@ import {
   type Role,
 } from "./lib/deal";
 import { friendly } from "./lib/friendly";
+import { locale, t } from "./lib/i18n";
 import { registerAndLock } from "./lib/lock";
 import { Ring } from "./Ring";
 import { Signatures } from "./Signatures";
@@ -35,10 +36,10 @@ import { calendarFile, download } from "./lib/reminders";
 /** Validity bounds are set a little in the past to absorb clock differences. */
 const CLOCK_MARGIN = 90_000;
 
-const ROLE_NAMES: Record<Deal["template"], Record<Role, string>> = {
-  campaign: { locker: "Financiás", authority: "Verificás", claimant: "Participás" },
-  inheritance: { locker: "Titular", authority: "Titular", claimant: "Heredás" },
-};
+const roleName = (template: Deal["template"], role: Role): string =>
+  template === "campaign"
+    ? { locker: t("Financiás", "You fund"), authority: t("Verificás", "You verify"), claimant: t("Participás", "You take part") }[role]
+    : { locker: t("Titular", "Owner"), authority: t("Titular", "Owner"), claimant: t("Heredás", "You inherit") }[role];
 
 type OnChain = {
   conditionUtxo?: UTxO;
@@ -50,9 +51,9 @@ type OnChain = {
 };
 
 const ada = (lovelace: bigint) =>
-  `${(Number(lovelace) / 1_000_000).toLocaleString("es-AR", { maximumFractionDigits: 2 })} ADA`;
+  `${(Number(lovelace) / 1_000_000).toLocaleString(locale(), { maximumFractionDigits: 2 })} ADA`;
 
-const date = (ms: number) => new Date(ms).toLocaleString("es-AR", { hourCycle: "h23" });
+const date = (ms: number) => new Date(ms).toLocaleString(locale(), { hourCycle: "h23" });
 
 type Props = {
   deal: Deal;
@@ -98,7 +99,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
         remaining: BigInt(
           vestingUtxo?.output.amount.find((a) => a.unit === "lovelace")?.quantity ?? "0",
         ),
-        remainingTokens: (deal.terms.tokens ?? []).map((t) => (vestingUtxo ? holdingOf(vestingUtxo, t) : 0n)),
+        remainingTokens: (deal.terms.tokens ?? []).map((tk) => (vestingUtxo ? holdingOf(vestingUtxo, tk) : 0n)),
       });
       setReadError("");
     } catch (err) {
@@ -149,21 +150,21 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   const unvested = terms.lovelace - payable;
   const keep = final ? 0n : unvested > floor ? unvested : floor;
   const claimable = chain?.vestingUtxo && chain.remaining > keep ? chain.remaining - keep : 0n;
-  const tokens = (terms.tokens ?? []).map((t, i) => {
+  const tokens = (terms.tokens ?? []).map((tk, i) => {
     const held = chain?.remainingTokens[i] ?? 0n;
-    const locked = t.total - vestedAt(terms, now - CLOCK_MARGIN, t.total);
+    const locked = tk.total - vestedAt(terms, now - CLOCK_MARGIN, tk.total);
     return {
-      ...t,
+      ...tk,
       held,
       claimable: chain?.vestingUtxo && held > locked ? held - locked : 0n,
-      missing: !!chain?.vestingUtxo && held < t.total - vestedAt(terms, now, t.total),
+      missing: !!chain?.vestingUtxo && held < tk.total - vestedAt(terms, now, tk.total),
     };
   });
-  const tokensToClaim = tokens.filter((t) => t.claimable > 0n);
+  const tokensToClaim = tokens.filter((tk) => tk.claimable > 0n);
   const nothingToClaim = claimable === 0n && tokensToClaim.length === 0;
   // Claims never leave less than what is still unvested, so this was never funded in full.
   const underfunded = !!chain?.vestingUtxo &&
-    (chain.remaining < terms.lovelace - vested || tokens.some((t) => t.missing));
+    (chain.remaining < terms.lovelace - vested || tokens.some((tk) => tk.missing));
   const pending = pendingLock(dealId(deal));
   const canFinish =
     roles.includes("locker") && !chain?.vestingUtxo && !!chain?.conditionUtxo &&
@@ -172,9 +173,9 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   const percent = Number((vested * 100n) / (terms.lovelace || 1n));
 
   const claim = async () => {
-    const amount = [ada(claimable), ...tokensToClaim.map((t) => `${t.claimable} ${tokenName(t.assetName)}`)]
+    const amount = [ada(claimable), ...tokensToClaim.map((tk) => `${tk.claimable} ${tokenName(tk.assetName)}`)]
       .join(" + ");
-    const done = await run("Cobrando…", async () =>
+    const done = await run(t("Cobrando…", "Claiming…"), async () =>
       send(session!, await session!.rewards.claim(
         params, terms, chain!.vestingUtxo!, chain!.conditionUtxo!, Date.now() - CLOCK_MARGIN)),
     );
@@ -182,24 +183,24 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   };
 
   const whyNot = !roles.includes("claimant") || !chain?.vestingUtxo || busy ? "" :
-    underfunded ? "No se puede cobrar: el acuerdo tiene menos fondos de los que dice." :
-    !gate?.open ? "Todavía no podés cobrar: el portón está cerrado." :
-    nothingToClaim ? "Ya cobraste todo lo liberado hasta ahora. Se libera más con el tiempo." : "";
+    underfunded ? t("No se puede cobrar: el acuerdo tiene menos fondos de los que dice.", "Cannot collect: the deal holds less than it says.") :
+    !gate?.open ? t("Todavía no podés cobrar: el portón está cerrado.", "You cannot collect yet: the gate is closed.") :
+    nothingToClaim ? t("Ya cobraste todo lo liberado hasta ahora. Se libera más con el tiempo.", "You already collected everything released so far. More is released over time.") : "";
 
   // What this wallet could do now, said once for the summary on top.
   let todo: string | null = null;
   if (chain?.vestingUtxo) {
     if (roles.includes("claimant") && gate?.open && !nothingToClaim && !underfunded) {
-      todo = "tenés un cobro disponible";
+      todo = t("tenés un cobro disponible", "you have something to collect");
     } else if (roles.includes("authority") && chain.condition?.kind === "heartbeat" && gate?.open) {
-      todo = "venció tu check-in: tu heredero ya puede cobrar";
+      todo = t("venció tu check-in: tu heredero ya puede cobrar", "your check-in expired: your heir can collect now");
     } else if (
       roles.includes("authority") && chain.condition?.kind === "attested" &&
       params.rule.kind === "milestones" && chain.condition.count < params.rule.required
     ) {
-      todo = "hay hitos por revisar";
+      todo = t("hay hitos por revisar", "there are milestones to review");
     } else if (roles.includes("locker") && now - CLOCK_MARGIN > terms.recoveryTime) {
-      todo = "podés recuperar lo no cobrado";
+      todo = t("podés recuperar lo no cobrado", "you can recover what was not collected");
     }
   }
   const id = dealId(deal);
@@ -226,7 +227,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
 
   const requestSignatures = async () => {
     setError("");
-    setBusy("Preparando la atestiguación…");
+    setBusy(t("Preparando la atestiguación…", "Preparing the attestation…"));
     try {
       const others = committee!.members.filter((m) => m !== session!.keyHash);
       const signers = [session!.keyHash, ...others.slice(0, committee!.threshold - 1)];
@@ -246,7 +247,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   /** Check a code another verifier started, sign it, and send it if it is complete. */
   const coSign = async (code: string) => {
     setError("");
-    setBusy("Revisando el código…");
+    setBusy(t("Revisando el código…", "Checking the code…"));
     try {
       const built = await session!.rewards.coSignAttestation(params, chain!.conditionUtxo!, code);
       if (built.missing.length > 0) {
@@ -255,7 +256,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
         return;
       }
       setRequest({ code: "", missing: 0 });
-      await run("Enviando…", () => send(session!, built));
+      await run(t("Enviando…", "Sending…"), () => send(session!, built));
     } catch (err) {
       setError(friendly(err));
       setBusy("");
@@ -263,7 +264,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   };
 
   const recover = () =>
-    run("Recuperando…", async () =>
+    run(t("Recuperando…", "Recovering…"), async () =>
       send(session!, await session!.rewards.recover(
         params, terms, chain!.vestingUtxo!, Date.now() - CLOCK_MARGIN)),
     );
@@ -274,11 +275,11 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
   const opensAt = gate && !gate.open ? gate.opensAt : undefined;
   const reminder =
     roles.includes("authority") && opensAt
-      ? { at: opensAt - 60 * 60_000, title: `Dar señales de vida: ${deal.title}`,
-          details: "Si no hacés check-in, tu heredero podrá cobrar." }
+      ? { at: opensAt - 60 * 60_000, title: t(`Dar señales de vida: ${deal.title}`, `Check in: ${deal.title}`),
+          details: t("Si no hacés check-in, tu heredero podrá cobrar.", "If you do not check in, your heir will be able to collect.") }
       : roles.includes("claimant") && now < terms.recoveryTime
-        ? { at: terms.recoveryTime - 60 * 60_000, title: `Cobrar antes de que venza: ${deal.title}`,
-            details: "Después de esta fecha, quien financió puede retirar lo no cobrado." }
+        ? { at: terms.recoveryTime - 60 * 60_000, title: t(`Cobrar antes de que venza: ${deal.title}`, `Collect before it expires: ${deal.title}`),
+            details: t("Después de esta fecha, quien financió puede retirar lo no cobrado.", "After this date, the funder can take back what was not collected.") }
         : null;
 
   const copyLink = async () => {
@@ -294,67 +295,67 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
           <h2>{deal.title}</h2>
           <p className="muted">
             <Icon name={deal.template === "campaign" ? "target" : "candle"} />{" "}
-            {deal.template === "campaign" ? "Recompensas por hitos" : "Herencia"}
+            {deal.template === "campaign" ? t("Recompensas por hitos", "Milestone rewards") : t("Herencia", "Inheritance")}
           </p>
         </div>
         <div className="row">
-          {roles.map((r) => ROLE_NAMES[deal.template][r]).filter((v, i, a) => a.indexOf(v) === i)
+          {roles.map((r) => roleName(deal.template, r)).filter((v, i, a) => a.indexOf(v) === i)
             .map((name) => <span className="badge" key={name}>{name}</span>)}
         </div>
       </header>
 
       <div className="money">
-        <Ring released={percent} claimed={Number((claimed * 100n) / (terms.lovelace || 1n))} label="liberado" />
+        <Ring released={percent} claimed={Number((claimed * 100n) / (terms.lovelace || 1n))} label={t("liberado", "released")} />
         <div>
           {chain && !chain.vestingUtxo ? (
             <p className="amount">
-              <small>En el contrato</small>
-              Sin fondos
+              <small>{t("En el contrato", "In the contract")}</small>
+              {t("Sin fondos", "No funds")}
             </p>
           ) : (
           <p className="amount">
-            <small>{roles.includes("claimant") ? "Podés cobrar ahora" : "Liberado por tiempo"}</small>
+            <small>{roles.includes("claimant") ? t("Podés cobrar ahora", "You can collect now") : t("Liberado por tiempo", "Released by time")}</small>
             {session && !chain
               ? "…"
               : ada(roles.includes("claimant") ? (gate?.open && !underfunded ? claimable : 0n) : vested)}
           </p>
           )}
-          {tokens.map((t) => (
-            <p className="muted" key={t.policyId + t.assetName}>
-              + {t.total.toString()} × <strong>{tokenName(t.assetName)}</strong> ({shortPolicy(t.policyId)})
-              {chain?.vestingUtxo && ` · quedan ${t.held}`}
-              {roles.includes("claimant") && gate?.open && t.claimable > 0n && ` · podés cobrar ${t.claimable}`}
+          {tokens.map((tk) => (
+            <p className="muted" key={tk.policyId + tk.assetName}>
+              + {tk.total.toString()} × <strong>{tokenName(tk.assetName)}</strong> ({shortPolicy(tk.policyId)})
+              {chain?.vestingUtxo && t(` · quedan ${tk.held}`, ` · ${tk.held} left`)}
+              {roles.includes("claimant") && gate?.open && tk.claimable > 0n && t(` · podés cobrar ${tk.claimable}`, ` · you can collect ${tk.claimable}`)}
             </p>
           ))}
           <div className="stats">
-            <div><small>Total</small>{ada(terms.lovelace)}</div>
-            {chain?.vestingUtxo && <div><small>Bloqueado</small>{ada(chain.remaining)}</div>}
-            {chain?.vestingUtxo && <div><small>Cobrado</small>{ada(claimed)}</div>}
+            <div><small>{t("Total", "Total")}</small>{ada(terms.lovelace)}</div>
+            {chain?.vestingUtxo && <div><small>{t("Bloqueado", "Locked")}</small>{ada(chain.remaining)}</div>}
+            {chain?.vestingUtxo && <div><small>{t("Cobrado", "Collected")}</small>{ada(claimed)}</div>}
           </div>
           {!(chain && !chain.vestingUtxo) && <p className="countdown">
             {now < terms.endTime ? (
-              <>Termina de liberarse en <b>{durationText(terms.endTime - now)}</b></>
+              <>{t("Termina de liberarse en", "Finishes releasing in")} <b>{durationText(terms.endTime - now)}</b></>
             ) : now < terms.recoveryTime ? (
-              <>Todo liberado. Vuelve a quien financió en <b>{durationText(terms.recoveryTime - now)}</b></>
+              <>{t("Todo liberado. Vuelve a quien financió en", "Fully released. Returns to the funder in")} <b>{durationText(terms.recoveryTime - now)}</b></>
             ) : (
-              <>Calendario terminado: quien financió ya puede recuperar lo no cobrado</>
+              <>{t("Calendario terminado: quien financió ya puede recuperar lo no cobrado", "Schedule over: the funder can now recover what was not collected")}</>
             )}
           </p>}
         </div>
       </div>
 
       {!session ? (
-        <p>Conectá tu wallet para ver el estado en la cadena.</p>
+        <p>{t("Conectá tu wallet para ver el estado en la cadena.", "Connect your wallet to see the state on chain.")}</p>
       ) : !chain ? (
-        readError ? null : <Loading text="Consultando la cadena…" />
+        readError ? null : <Loading text={t("Consultando la cadena…", "Reading the chain…")} />
       ) : (
         <>
           {gate && (
             <div className="state">
               <Gate open={gate.open} />
               <p className={gate.open ? "gate open" : "gate"}>
-                {gate.open ? "Portón abierto" : "Portón cerrado"} · {gate.reason}
-                {!gate.open && gate.opensAt ? `. Se abre ${date(gate.opensAt)} si no hay un nuevo check-in.` : ""}
+                {gate.open ? t("Portón abierto", "Gate open") : t("Portón cerrado", "Gate closed")} · {gate.reason}
+                {!gate.open && gate.opensAt ? t(`. Se abre ${date(gate.opensAt)} si no hay un nuevo check-in.`, `. Opens ${date(gate.opensAt)} unless there is a new check-in.`) : ""}
               </p>
             </div>
           )}
@@ -364,20 +365,20 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
           )}
           <p className="muted">
             {chain.vestingUtxo
-              ? `Quedan ${ada(chain.remaining)} bloqueados · ya cobrado ${ada(claimed)}`
+              ? t(`Quedan ${ada(chain.remaining)} bloqueados · ya cobrado ${ada(claimed)}`, `${ada(chain.remaining)} still locked · ${ada(claimed)} already collected`)
               : celebrate
-              ? "Cobraste todo: ya no queda nada en el contrato."
-              : "No encontramos fondos bloqueados. Puede que no estén confirmados, que ya se hayan cobrado o que el proveedor no haya respondido: recargá en un momento."}
+              ? t("Cobraste todo: ya no queda nada en el contrato.", "You collected everything: nothing is left in the contract.")
+              : t("No encontramos fondos bloqueados. Puede que no estén confirmados, que ya se hayan cobrado o que el proveedor no haya respondido: recargá en un momento.", "We found no locked funds. They may not be confirmed yet, may already have been collected, or the provider may not have answered: reload in a moment.")}
           </p>
 
           {underfunded && (
             <p className="alert">
-              Hay menos fondos de los que dice este acuerdo. No cuentes con {ada(terms.lovelace)}.
+              {t(`Hay menos fondos de los que dice este acuerdo. No cuentes con ${ada(terms.lovelace)}.`, `There are fewer funds than this deal says. Do not count on ${ada(terms.lovelace)}.`)}
             </p>
           )}
           {chain.deposits > 1 && (
             <p className="muted">
-              Hay {chain.deposits} depósitos con estas condiciones; se muestra uno por vez.
+              {t(`Hay ${chain.deposits} depósitos con estas condiciones; se muestra uno por vez.`, `There are ${chain.deposits} deposits with these terms; one is shown at a time.`)}
             </p>
           )}
 
@@ -385,13 +386,13 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
             {roles.includes("claimant") && chain.vestingUtxo && (
               <button className="primary" onClick={claim}
                 disabled={!!busy || !gate?.open || nothingToClaim || underfunded}>
-                {gate?.open ? `Cobrar ${ada(claimable)}${tokensToClaim.length ? " + tokens" : ""}` : "Cobrar"}
+                {gate?.open ? `${t("Cobrar", "Collect")} ${ada(claimable)}${tokensToClaim.length ? " + tokens" : ""}` : t("Cobrar", "Collect")}
               </button>
             )}
             {roles.includes("authority") && chain.condition?.kind === "attested" && (
               <input value={receipt} maxLength={200} onChange={(e) => { setReceipt(e.target.value); setSure(false); }}
-                aria-label="Link o referencia de lo entregado"
-                placeholder="Link de lo entregado (queda público para siempre)" />
+                aria-label={t("Link o referencia de lo entregado", "Link or reference to what was delivered")}
+                placeholder={t("Link de lo entregado (queda público para siempre)", "Link to what was delivered (public forever)")} />
             )}
             {roles.includes("authority") && chain.condition?.kind === "attested" && (
               <button disabled={!!busy}
@@ -400,30 +401,29 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
                   if (!receipt.trim() && !sure) return setSure(true);
                   setSure(false);
                   if (committee && committee.threshold > 1) void requestSignatures();
-                  else void update("Atestiguando…", { kind: "attested", count: attested + 1 });
+                  else void update(t("Atestiguando…", "Attesting…"), { kind: "attested", count: attested + 1 });
                 }}>
-                {sure ? "Atestiguar sin constancia" : `Atestiguar: ${nextMilestone?.name ?? "un hito"}`}
+                {sure ? t("Atestiguar sin constancia", "Attest without a receipt") : `${t("Atestiguar", "Attest")}: ${nextMilestone?.name ?? t("un hito", "a milestone")}`}
               </button>
             )}
             {sure && (
               <p className="alert" role="alert">
-                No pusiste el link de lo entregado, así que no va a quedar constancia pública de por qué se pagó.
-                Pegá el link, o tocá de nuevo para atestiguar igual.
+                {t("No pusiste el link de lo entregado, así que no va a quedar constancia pública de por qué se pagó. Pegá el link, o tocá de nuevo para atestiguar igual.", "You did not add a link to what was delivered, so there will be no public record of why this was paid. Paste the link, or tap again to attest anyway.")}
               </p>
             )}
             {roles.includes("authority") && chain.condition?.kind === "heartbeat" && (
               <button disabled={!!busy}
-                onClick={() => update("Registrando…", { kind: "heartbeat", lastCheckin: Date.now() })}>
-                Sigo acá (check-in)
+                onClick={() => update(t("Registrando…", "Recording…"), { kind: "heartbeat", lastCheckin: Date.now() })}>
+                {t("Sigo acá (check-in)", "I am still here (check-in)")}
               </button>
             )}
             {roles.includes("locker") && chain.vestingUtxo && now - CLOCK_MARGIN > terms.recoveryTime && (
-              <button onClick={recover} disabled={!!busy}>Recuperar lo no cobrado</button>
+              <button onClick={recover} disabled={!!busy}>{t("Recuperar lo no cobrado", "Recover what was not collected")}</button>
             )}
             {canFinish && pending === "" && (
               <button disabled={!!busy}
-                onClick={() => run("Terminando de crear…", () => registerAndLock(session, deal, setBusy))}>
-                Terminar de crear (registrar y bloquear)
+                onClick={() => run(t("Terminando de crear…", "Finishing creation…"), () => registerAndLock(session, deal, setBusy))}>
+                {t("Terminar de crear (registrar y bloquear)", "Finish creating (register and lock)")}
               </button>
             )}
           </div>
@@ -433,17 +433,17 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
           )}
           {nextMilestone && (
             <p className="muted">
-              Siguiente hito: <strong>{nextMilestone.name}</strong>
+              {t("Siguiente hito", "Next milestone")}: <strong>{nextMilestone.name}</strong>
               {nextMilestone.criteria && ` — ${nextMilestone.criteria}`}
             </p>
           )}
           {canFinish && pending && (
             <p className="muted">
-              El bloqueo ya se envió y falta confirmarlo:{" "}
-              <a href={explorerUrl(pending)} target="_blank" rel="noreferrer">ver la transacción</a>.
-              Si el explorador no la encuentra después de varios minutos,{" "}
+              {t("El bloqueo ya se envió y falta confirmarlo:", "The lock was sent and is waiting for confirmation:")}{" "}
+              <a href={explorerUrl(pending)} target="_blank" rel="noreferrer">{t("ver la transacción", "see the transaction")}</a>.{" "}
+              {t("Si el explorador no la encuentra después de varios minutos,", "If the explorer cannot find it after several minutes,")}{" "}
               <button className="link" onClick={() => { setPendingLock(dealId(deal), ""); setNow(Date.now()); }}>
-                reintentar
+                {t("reintentar", "retry")}
               </button>
             </p>
           )}
@@ -451,7 +451,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
       )}
 
       <details>
-        <summary>Ver las condiciones completas</summary>
+        <summary>{t("Ver las condiciones completas", "See the full terms")}</summary>
         <DealTerms deal={deal} keyHash={session?.keyHash} />
       </details>
       {session && <OnChain scripts={session.rewards.getScripts(deal.params)} />}
@@ -462,25 +462,25 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
         {busy && (
           <p className="busy">
             <span className="hourglass"><Icon name="hourglass" /></span>
-            {busy} firmá en tu wallet y esperá la confirmación.
+            {busy} {t("firmá en tu wallet y esperá la confirmación.", "sign in your wallet and wait for confirmation.")}
           </p>
         )}
       </div>
-      {message && <p><a href={message} target="_blank" rel="noreferrer">Ver la transacción</a></p>}
+      {message && <p><a href={message} target="_blank" rel="noreferrer">{t("Ver la transacción", "See the transaction")}</a></p>}
       {error && <p className="alert" role="alert">{error}</p>}
       {readError && <p className="alert">{readError}</p>}
 
       <div className="row">
-        <button className="link" onClick={copyLink}>{copied ? "Link copiado" : "Copiar link de invitación"}</button>
+        <button className="link" onClick={copyLink}>{copied ? t("Link copiado", "Link copied") : t("Copiar link de invitación", "Copy invitation link")}</button>
         {reminder && reminder.at > now && (
           <button className="link"
             onClick={() => download("recordatorio.ics", calendarFile({ id, ...reminder }), "text/calendar")}>
-            Agregar recordatorio al calendario
+            {t("Agregar recordatorio al calendario", "Add a calendar reminder")}
           </button>
         )}
-        <button className="link" onClick={() => { refreshFromChain(); void refresh(); }}>Actualizar</button>
+        <button className="link" onClick={() => { refreshFromChain(); void refresh(); }}>{t("Actualizar", "Refresh")}</button>
         <button className="link" onClick={() => (confirmRemove ? onRemove() : setConfirmRemove(true))}>
-          {confirmRemove ? "Confirmar: quitar (se pierde el link)" : "Quitar de este navegador"}
+          {confirmRemove ? t("Confirmar: quitar (se pierde el link)", "Confirm: remove (the link is lost)") : t("Quitar de este navegador", "Remove from this browser")}
         </button>
       </div>
     </article>

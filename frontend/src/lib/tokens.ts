@@ -1,5 +1,7 @@
 // Native tokens and NFTs, as people read them.
 
+import { t } from "./i18n";
+
 export type Held = { policyId: string; assetName: string; quantity: bigint };
 
 /**
@@ -12,7 +14,7 @@ export function tokenName(assetName: string): string {
   const bytes = Uint8Array.from(hex.match(/../g) ?? [], (pair) => parseInt(pair, 16));
   const text = new TextDecoder().decode(bytes);
   if (text && /^[\p{L}\p{N} _.#()-]+$/u.test(text)) return text.slice(0, 32);
-  return hex ? `${hex.slice(0, 12)}…` : "(sin nombre)";
+  return hex ? `${hex.slice(0, 12)}…` : t("(sin nombre)", "(no name)");
 }
 
 export const shortPolicy = (policyId: string) => `${policyId.slice(0, 8)}…${policyId.slice(-4)}`;

@@ -5,6 +5,8 @@
 
 import type { ConditionState, Rule, VestedParams, VestingTerms } from "@offchain/vested";
 
+import { t } from "./i18n";
+
 export type Template = "campaign" | "inheritance";
 
 export type Deal = {
@@ -82,14 +84,14 @@ export function encodeDeal(deal: Deal): string {
 
 const hex = (value: unknown, length: number): string => {
   if (typeof value !== "string" || !new RegExp(`^[0-9a-f]{${length}}$`).test(value)) {
-    throw new Error("El link está incompleto o dañado.");
+    throw new Error(t("El link está incompleto o dañado.", "The link is incomplete or damaged."));
   }
   return value;
 };
 
 const count = (value: unknown): number => {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
-    throw new Error("El link está incompleto o dañado.");
+    throw new Error(t("El link está incompleto o dañado.", "The link is incomplete or damaged."));
   }
   return value;
 };
@@ -108,7 +110,7 @@ export function claimableAda(terms: VestingTerms, remaining: bigint, now: number
 export const MAX_VERIFIERS = 5;
 export const MAX_TOKENS = 3;
 
-const damaged = () => new Error("El link está incompleto o dañado.");
+const damaged = () => new Error(t("El link está incompleto o dañado.", "The link is incomplete or damaged."));
 
 function milestonesOf(wire: Wire): Deal["milestones"] {
   if (wire.m === undefined) return undefined;
@@ -152,10 +154,10 @@ export function decodeDeal(code: string): Deal {
   try {
     wire = JSON.parse(fromBase64Url(code.trim())) as Wire;
   } catch {
-    throw new Error("El link está incompleto o dañado.");
+    throw new Error(t("El link está incompleto o dañado.", "The link is incomplete or damaged."));
   }
   if (wire?.v !== 1 || (wire.k !== "campaign" && wire.k !== "inheritance")) {
-    throw new Error("Este link no es de un acuerdo compatible.");
+    throw new Error(t("Este link no es de un acuerdo compatible.", "This link is not for a compatible deal."));
   }
   const rule: Rule =
     wire.k === "campaign"
@@ -299,14 +301,14 @@ export type GateStatus =
 export function gateStatus(rule: Rule, condition: ConditionState, now: number): GateStatus {
   if (rule.kind === "milestones" && condition.kind === "attested") {
     return condition.count >= rule.required
-      ? { open: true, reason: `Hitos cumplidos: ${condition.count} de ${rule.required}` }
-      : { open: false, reason: `Hitos atestiguados: ${condition.count} de ${rule.required}` };
+      ? { open: true, reason: t(`Hitos cumplidos: ${condition.count} de ${rule.required}`, `Milestones met: ${condition.count} of ${rule.required}`) }
+      : { open: false, reason: t(`Hitos atestiguados: ${condition.count} de ${rule.required}`, `Milestones attested: ${condition.count} of ${rule.required}`) };
   }
   if (rule.kind === "inactivity" && condition.kind === "heartbeat") {
     const opensAt = condition.lastCheckin + rule.graceMs;
     return now > opensAt
-      ? { open: true, reason: "Venció el plazo sin señales de vida" }
-      : { open: false, reason: "El titular dio señales de vida hace poco", opensAt };
+      ? { open: true, reason: t("Venció el plazo sin señales de vida", "The grace period ran out with no check-in") }
+      : { open: false, reason: t("El titular dio señales de vida hace poco", "The owner checked in recently"), opensAt };
   }
-  return { open: false, reason: "La condición no corresponde a esta regla" };
+  return { open: false, reason: t("La condición no corresponde a esta regla", "The condition does not match this rule") };
 }

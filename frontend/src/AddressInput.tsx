@@ -1,6 +1,7 @@
 import { useId } from "react";
 
-import { keyHashOf } from "./lib/chain";
+import { AddressProblem, keyHashOf } from "./lib/chain";
+import { t } from "./lib/i18n";
 
 /** An address field that says whether what was typed works, before signing. */
 export function AddressInput({ label, value, onChange, mine }: {
@@ -16,9 +17,9 @@ export function AddressInput({ label, value, onChange, mine }: {
     try {
       keyHashOf(value);
     } catch (error) {
-      problem = (error as Error).message.startsWith("Tiene") || (error as Error).message.startsWith("Esa")
-        ? (error as Error).message
-        : "La dirección está incompleta o mal copiada.";
+      problem = error instanceof AddressProblem
+        ? error.message
+        : t("La dirección está incompleta o mal copiada.", "The address is incomplete or was copied wrong.");
     }
   }
   return (
@@ -29,11 +30,11 @@ export function AddressInput({ label, value, onChange, mine }: {
           aria-invalid={problem ? true : undefined} aria-describedby={`${id}-help`}
           onChange={(e) => onChange(e.target.value)} />
         {mine && value !== mine && (
-          <button type="button" onClick={() => onChange(mine)}>Usar la mía</button>
+          <button type="button" onClick={() => onChange(mine)}>{t("Usar la mía", "Use mine")}</button>
         )}
       </div>
       <p id={`${id}-help`} className={problem ? "help bad" : "help ok"} aria-live="polite">
-        {problem || (value.trim() ? "Dirección válida" : "")}
+        {problem || (value.trim() ? t("Dirección válida", "Valid address") : "")}
       </p>
     </div>
   );

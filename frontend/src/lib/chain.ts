@@ -8,6 +8,7 @@ import {
 import { VestedRewards, type VestedProvider } from "@offchain/vested";
 
 import { cached } from "./cache";
+import { t } from "./i18n";
 
 export type NetworkName = "preprod" | "preview";
 
@@ -75,7 +76,7 @@ export type Session = {
 export async function connect(walletName: string, provider: VestedProvider): Promise<Session> {
   const wallet = await BrowserWallet.enable(walletName);
   if ((await wallet.getNetworkId()) !== 0) {
-    throw new Error("La wallet está en mainnet. Cambiala a una testnet (preprod).");
+    throw new Error(t("La wallet está en mainnet. Cambiala a una testnet (preprod).", "The wallet is on mainnet. Switch it to a testnet (preprod)."));
   }
   const address = await wallet.getChangeAddress();
   return {
@@ -88,14 +89,17 @@ export async function connect(walletName: string, provider: VestedProvider): Pro
   };
 }
 
+/** An address a person typed that cannot be used; its message says why. */
+export class AddressProblem extends Error {}
+
 /** Key hash of a testnet payment address typed by a person. */
 export function keyHashOf(address: string): string {
   const clean = address.trim();
   if (!clean.startsWith("addr_test1")) {
-    throw new Error("Tiene que ser una dirección de testnet (empieza con addr_test1).");
+    throw new AddressProblem(t("Tiene que ser una dirección de testnet (empieza con addr_test1).", "It must be a testnet address (it starts with addr_test1)."));
   }
   const { pubKeyHash } = deserializeAddress(clean);
-  if (!pubKeyHash) throw new Error("Esa dirección es de un script, no de una wallet.");
+  if (!pubKeyHash) throw new AddressProblem(t("Esa dirección es de un script, no de una wallet.", "That address belongs to a script, not a wallet."));
   return pubKeyHash;
 }
 
@@ -109,7 +113,7 @@ export async function send(
 ): Promise<string> {
   // The wallet may have been switched since it connected.
   if ((await session.wallet.getNetworkId()) !== 0) {
-    throw new Error("La wallet está en mainnet. Cambiala a preprod.");
+    throw new Error(t("La wallet está en mainnet. Cambiala a preprod.", "The wallet is on mainnet. Switch it to preprod."));
   }
   // A co-signed attestation arrives with every signature already on it.
   if (built.missing.length > 0) await built.sign();
@@ -129,7 +133,7 @@ export async function send(
     }
     await wait(4000);
   }
-  throw new Error(`La transacción ${built.txHash} se envió pero todavía no se confirma.`);
+  throw new Error(t(`La transacción ${built.txHash} se envió pero todavía no se confirma.`, `Transaction ${built.txHash} was sent but is not confirmed yet.`));
 }
 
 export const explorerUrl = (txHash: string) =>

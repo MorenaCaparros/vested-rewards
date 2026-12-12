@@ -13,6 +13,7 @@ import {
   claimableAda, creating, dealId, encodeDeal, pendingLock, rolesOf, setPendingLock, type Deal,
 } from "./lib/deal";
 import { friendly } from "./lib/friendly";
+import { locale, t } from "./lib/i18n";
 import { registerAndLock } from "./lib/lock";
 import { inTurn, readOrFail } from "./lib/reliable";
 
@@ -20,7 +21,7 @@ import { inTurn, readOrFail } from "./lib/reliable";
 const CLOCK_MARGIN = 90_000;
 
 const ada = (lovelace: bigint) =>
-  `${(Number(lovelace) / 1_000_000).toLocaleString("es-AR", { maximumFractionDigits: 2 })} ADA`;
+  `${(Number(lovelace) / 1_000_000).toLocaleString(locale(), { maximumFractionDigits: 2 })} ADA`;
 
 type State = { conditionUtxo?: UTxO; condition?: ConditionState; funds: (UTxO | undefined)[] };
 
@@ -118,7 +119,7 @@ export function TrancheCard({ deal, session, onRemove, onTodo }: Props) {
       remaining,
       open,
       claimable: utxo ? claimableAda(part.terms, remaining, now - CLOCK_MARGIN) : 0n,
-      name: deal.milestones?.[i]?.name ?? `Hito ${i + 1}`,
+      name: deal.milestones?.[i]?.name ?? t(`Hito ${i + 1}`, `Milestone ${i + 1}`),
     };
   });
   const funded = rows.some((r) => r.utxo);
@@ -127,16 +128,16 @@ export function TrancheCard({ deal, session, onRemove, onTodo }: Props) {
     pendingLock(id) === "" && !creating.has(id);
 
   let todo: string | null = null;
-  if (roles.includes("claimant") && rows.some((r) => r.open && r.claimable > 0n)) todo = "tenés un cobro disponible";
-  else if (roles.includes("authority") && funded && attested < split.length) todo = "hay hitos por revisar";
-  else if (roles.includes("locker") && expired && funded) todo = "podés recuperar lo no cobrado";
+  if (roles.includes("claimant") && rows.some((r) => r.open && r.claimable > 0n)) todo = t("tenés un cobro disponible", "you have something to collect");
+  else if (roles.includes("authority") && funded && attested < split.length) todo = t("hay hitos por revisar", "there are milestones to review");
+  else if (roles.includes("locker") && expired && funded) todo = t("podés recuperar lo no cobrado", "you can recover what was not collected");
   useEffect(() => {
     onTodo(id, todo);
     return () => onTodo(id, null);
   }, [id, todo, onTodo]);
 
   const attest = () =>
-    run("Atestiguando…", async () =>
+    run(t("Atestiguando…", "Attesting…"), async () =>
       send(session!, await session!.rewards.updateCondition(
         deal.params, chain!.conditionUtxo!, { kind: "attested", count: attested + 1 },
         { untilMs: Date.now() + 10 * 60_000 }, undefined, receipt)),
@@ -154,32 +155,32 @@ export function TrancheCard({ deal, session, onRemove, onTodo }: Props) {
         <div>
           <h2>{deal.title}</h2>
           <p className="muted">
-            <Icon name="target" /> Recompensas por tramos
+            <Icon name="target" /> {t("Recompensas por tramos", "Rewards paid in tranches")}
           </p>
         </div>
         <div className="row">
           {roles.map((r) => (
             <span className="badge" key={r}>
-              {r === "locker" ? "Financiás" : r === "authority" ? "Verificás" : "Participás"}
+              {r === "locker" ? t("Financiás", "You fund") : r === "authority" ? t("Verificás", "You verify") : t("Participás", "You take part")}
             </span>
           ))}
         </div>
       </header>
 
       <p className="amount">
-        <small>Total en {split.length} tramos</small>
+        <small>{t(`Total en ${split.length} tramos`, `Total in ${split.length} tranches`)}</small>
         {ada(deal.terms.lovelace)}
       </p>
 
       {!session ? (
-        <p>Conectá tu wallet para ver el estado en la cadena.</p>
+        <p>{t("Conectá tu wallet para ver el estado en la cadena.", "Connect your wallet to see the state on chain.")}</p>
       ) : !chain ? (
-        readError ? null : <Loading text="Consultando la cadena…" />
+        readError ? null : <Loading text={t("Consultando la cadena…", "Reading the chain…")} />
       ) : (
         <>
           <Milestones done={attested} required={split.length} names={rows.map((r) => r.name)} />
           <p className="muted">
-            {funded ? `Quedan ${ada(locked)} bloqueados` : "Sin fondos bloqueados: ya se cobró todo o falta confirmar."}
+            {funded ? t(`Quedan ${ada(locked)} bloqueados`, `${ada(locked)} still locked`) : t("Sin fondos bloqueados: ya se cobró todo o falta confirmar.", "No locked funds: everything was collected or is waiting for confirmation.")}
           </p>
           <ul className="tranches">
             {rows.map((r, i) => (
@@ -187,27 +188,27 @@ export function TrancheCard({ deal, session, onRemove, onTodo }: Props) {
                 <span>
                   <strong>{r.name}</strong> · {ada(r.terms.lovelace)}
                   <small>
-                    {!r.utxo ? "Sin fondos en este tramo" :
-                      r.open ? `Abierto · se puede cobrar ${ada(r.claimable)}` : "Cerrado hasta que se atestigüe"}
+                    {!r.utxo ? t("Sin fondos en este tramo", "No funds in this tranche") :
+                      r.open ? t(`Abierto · se puede cobrar ${ada(r.claimable)}`, `Open · ${ada(r.claimable)} can be collected`) : t("Cerrado hasta que se atestigüe", "Closed until it is attested")}
                   </small>
                 </span>
                 {roles.includes("claimant") && r.utxo && r.open && (
                   <button className="primary" disabled={!!busy || r.claimable === 0n}
                     onClick={async () => {
-                      const done = await run("Cobrando…", async () =>
+                      const done = await run(t("Cobrando…", "Claiming…"), async () =>
                         send(session, await session.rewards.claim(
                           r.params, r.terms, r.utxo!, chain.conditionUtxo!, Date.now() - CLOCK_MARGIN)));
                       if (done) setCelebrate(ada(r.claimable));
                     }}>
-                    Cobrar
+                    {t("Cobrar", "Collect")}
                   </button>
                 )}
                 {roles.includes("locker") && r.utxo && expired && (
                   <button disabled={!!busy}
-                    onClick={() => run("Recuperando…", async () =>
+                    onClick={() => run(t("Recuperando…", "Recovering…"), async () =>
                       send(session, await session.rewards.recover(
                         r.params, r.terms, r.utxo!, Date.now() - CLOCK_MARGIN)))}>
-                    Recuperar
+                    {t("Recuperar", "Recover")}
                   </button>
                 )}
               </li>
@@ -216,34 +217,33 @@ export function TrancheCard({ deal, session, onRemove, onTodo }: Props) {
           {roles.includes("authority") && chain.conditionUtxo && attested < split.length && (
             <div className="row">
               <input value={receipt} maxLength={200} onChange={(e) => { setReceipt(e.target.value); setSure(false); }}
-                aria-label="Link o referencia de lo entregado"
-                placeholder="Link de lo entregado (queda público para siempre)" />
+                aria-label={t("Link o referencia de lo entregado", "Link or reference to what was delivered")}
+                placeholder={t("Link de lo entregado (queda público para siempre)", "Link to what was delivered (public forever)")} />
               <button disabled={!!busy} onClick={attestOrAsk}>
-                {sure ? "Atestiguar sin constancia" : `Atestiguar: ${rows[attested]!.name}`}
+                {sure ? t("Atestiguar sin constancia", "Attest without a receipt") : `${t("Atestiguar", "Attest")}: ${rows[attested]!.name}`}
               </button>
             </div>
           )}
           {sure && (
             <p className="alert" role="alert">
-              No pusiste el link de lo entregado, así que no va a quedar constancia pública de por qué se pagó este
-              tramo. Pegá el link, o tocá de nuevo para atestiguar igual.
+              {t("No pusiste el link de lo entregado, así que no va a quedar constancia pública de por qué se pagó este tramo. Pegá el link, o tocá de nuevo para atestiguar igual.", "You did not add a link to what was delivered, so there will be no public record of why this tranche was paid. Paste the link, or tap again to attest anyway.")}
             </p>
           )}
           {canFinish && (
             <button disabled={!!busy}
-              onClick={() => run("Terminando de crear…", () => registerAndLock(session, deal, setBusy))}>
-              Terminar de crear (registrar y bloquear)
+              onClick={() => run(t("Terminando de crear…", "Finishing creation…"), () => registerAndLock(session, deal, setBusy))}>
+              {t("Terminar de crear (registrar y bloquear)", "Finish creating (register and lock)")}
             </button>
           )}
         </>
       )}
 
       <details>
-        <summary>Ver las condiciones completas</summary>
+        <summary>{t("Ver las condiciones completas", "See the full terms")}</summary>
         <DealTerms deal={deal} keyHash={session?.keyHash} />
       </details>
       {session && split.map((part, i) => (
-        <OnChain key={i} title={`Verificar en la cadena: tramo ${i + 1}`}
+        <OnChain key={i} title={t(`Verificar en la cadena: tramo ${i + 1}`, `Verify on chain: tranche ${i + 1}`)}
           scripts={session.rewards.getScripts(part.params)} />
       ))}
 
@@ -252,11 +252,11 @@ export function TrancheCard({ deal, session, onRemove, onTodo }: Props) {
         {busy && (
           <p className="busy">
             <span className="hourglass"><Icon name="hourglass" /></span>
-            {busy} firmá en tu wallet y esperá la confirmación.
+            {busy} {t("firmá en tu wallet y esperá la confirmación.", "sign in your wallet and wait for confirmation.")}
           </p>
         )}
       </div>
-      {message && <p><a href={message} target="_blank" rel="noreferrer">Ver la transacción</a></p>}
+      {message && <p><a href={message} target="_blank" rel="noreferrer">{t("Ver la transacción", "See the transaction")}</a></p>}
       {error && <p className="alert" role="alert">{error}</p>}
       {readError && <p className="alert">{readError}</p>}
 
@@ -267,11 +267,11 @@ export function TrancheCard({ deal, session, onRemove, onTodo }: Props) {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
           }}>
-          {copied ? "Link copiado" : "Copiar link de invitación"}
+          {copied ? t("Link copiado", "Link copied") : t("Copiar link de invitación", "Copy invitation link")}
         </button>
-        <button className="link" onClick={() => { refreshFromChain(); void refresh(); }}>Actualizar</button>
+        <button className="link" onClick={() => { refreshFromChain(); void refresh(); }}>{t("Actualizar", "Refresh")}</button>
         <button className="link" onClick={() => (confirmRemove ? onRemove() : setConfirmRemove(true))}>
-          {confirmRemove ? "Confirmar: quitar (se pierde el link)" : "Quitar de este navegador"}
+          {confirmRemove ? t("Confirmar: quitar (se pierde el link)", "Confirm: remove (the link is lost)") : t("Quitar de este navegador", "Remove from this browser")}
         </button>
       </div>
     </article>

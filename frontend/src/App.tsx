@@ -9,6 +9,7 @@ import { Demo } from "./Demo";
 import { Icon, IconGradient } from "./Icon";
 import { Landing } from "./Landing";
 import { Logo } from "./Logo";
+import { getLang, setLang, t, useLang } from "./lib/i18n";
 import { connect, createProvider, NETWORK, type Session } from "./lib/chain";
 import { conflictingDeal, decodeDeal, dealId, loadDeals, removeDeal, saveDeal, type Deal } from "./lib/deal";
 
@@ -24,6 +25,7 @@ function dealFromLocation(): { deal?: Deal; error?: string } {
 }
 
 export function App() {
+  const lang = useLang();
   const provider = useMemo(createProvider, []);
   const [session, setSession] = useState<Session | null>(null);
   const [wallets, setWallets] = useState<{ id: string; name: string }[]>([]);
@@ -60,7 +62,7 @@ export function App() {
       const { deal, error } = dealFromLocation();
       if (deal) {
         if (conflictingDeal(deal)) {
-          setError("Ya tenés guardado un acuerdo con ese identificador y otras condiciones. No lo reemplazamos.");
+          setError(t("Ya tenés guardado un acuerdo con ese identificador y otras condiciones. No lo reemplazamos.", "You already have a deal with that identifier and different terms. We do not replace it."));
         } else {
           setInvite(deal);
         }
@@ -88,7 +90,7 @@ export function App() {
   return (
     <main>
       <IconGradient />
-      <a className="skip" href="#contenido">Saltar al contenido</a>
+      <a className="skip" href="#contenido">{t("Saltar al contenido", "Skip to content")}</a>
       <header>
         <div className="brand">
           <Logo /> Vested Rewards
@@ -97,22 +99,26 @@ export function App() {
           <span className="pill">{NETWORK}</span>
           {session ? (
             <>
-              <button className="pill" title="Copiar mi dirección"
+              <button className="pill" title={t("Copiar mi dirección", "Copy my address")}
                 onClick={() => navigator.clipboard.writeText(session.address)}>
                 {session.walletName} · {session.address.slice(0, 14)}…{session.address.slice(-4)} <Icon name="copy" size={14} plain />
               </button>
-              <button className="link" title="Volver a leer la cuenta de la wallet, por ejemplo si la cambiaste"
+              <button className="link" title={t("Volver a leer la cuenta de la wallet, por ejemplo si la cambiaste", "Read the wallet account again, for example if you switched it")}
                 onClick={() => void onConnect(session.walletName, true)}>
-                Reconectar
+                {t("Reconectar", "Reconnect")}
               </button>
             </>
           ) : (
             provider && wallets.map((w) => (
               <button key={w.id} className="primary" onClick={() => onConnect(w.id)}>
-                Conectar {w.name}
+                {t("Conectar", "Connect")} {w.name}
               </button>
             ))
           )}
+          <button className="link" aria-label={lang === "en" ? "Cambiar a español" : "Switch to English"}
+            onClick={() => setLang(getLang() === "en" ? "es" : "en")}>
+            {lang === "en" ? "ES" : "EN"}
+          </button>
         </div>
       </header>
 
@@ -120,33 +126,34 @@ export function App() {
 
       {provider === null && tab !== "demo" && tab !== "home" && (
         <section className="card">
-          <h2>Falta la clave del proveedor</h2>
+          <h2>{t("Falta la clave del proveedor", "The provider key is missing")}</h2>
           <p>
-            Copiá <code>frontend/.env.example</code> a <code>frontend/.env.local</code>, completá una
-            clave de Demeter, Koios o Blockfrost para preprod y reiniciá <code>just frontend</code>.
+            {t("Copiá", "Copy")} <code>frontend/.env.example</code> {t("a", "to")} <code>frontend/.env.local</code>,{" "}
+            {t("completá una clave de Demeter, Koios o Blockfrost para preprod y reiniciá", "fill in a Demeter, Koios or Blockfrost key for preprod and restart")}{" "}
+            <code>just frontend</code>.
           </p>
         </section>
       )}
 
       {invite && (
         <section className="card" aria-labelledby="invite-title">
-          <h2 id="invite-title">Te invitaron a: {invite.title}</h2>
+          <h2 id="invite-title">{t("Te invitaron a:", "You were invited to:")} {invite.title}</h2>
           <p className="muted">
-            El título lo escribió quien mandó el link. Revisá las condiciones antes de guardarlo.
+            {t("El título lo escribió quien mandó el link. Revisá las condiciones antes de guardarlo.", "The title was written by whoever sent the link. Check the terms before saving it.")}
           </p>
           <DealTerms deal={invite} keyHash={session?.keyHash} />
           <div className="row">
             <button className="primary" onClick={() => { setDeals(saveDeal(invite)); setInvite(null); }}>
-              Guardar en mis acuerdos
+              {t("Guardar en mis acuerdos", "Save to my deals")}
             </button>
-            <button onClick={() => setInvite(null)}>Descartar</button>
+            <button onClick={() => setInvite(null)}>{t("Descartar", "Dismiss")}</button>
           </div>
         </section>
       )}
 
       {session && tab === "deals" && pending.length > 0 && (
         <section className="card today">
-          <h2>Para hacer ahora</h2>
+          <h2>{t("Para hacer ahora", "To do now")}</h2>
           <ul>
             {pending.map((d) => (
               <li key={dealId(d)}>
@@ -157,22 +164,22 @@ export function App() {
         </section>
       )}
 
-      <nav aria-label="Secciones">
+      <nav aria-label={t("Secciones", "Sections")}>
         <button aria-current={tab === "home" ? "page" : undefined} className={tab === "home" ? "tab active" : "tab"} onClick={() => setTab("home")}>
-          Inicio
+          {t("Inicio", "Home")}
         </button>
         {provider && (
         <button aria-current={tab === "deals" ? "page" : undefined} className={tab === "deals" ? "tab active" : "tab"} onClick={() => setTab("deals")}>
-          Mis acuerdos ({deals.length})
+          {t("Mis acuerdos", "My deals")} ({deals.length})
         </button>
         )}
         {provider && (
         <button aria-current={tab === "create" ? "page" : undefined} className={tab === "create" ? "tab active" : "tab"} onClick={() => setTab("create")}>
-          Crear
+          {t("Crear", "Create")}
         </button>
         )}
         <button aria-current={tab === "demo" ? "page" : undefined} className={tab === "demo" ? "tab active" : "tab"} onClick={() => setTab("demo")}>
-          Probar sin wallet
+          {t("Probar sin wallet", "Try without a wallet")}
         </button>
       </nav>
 
@@ -192,7 +199,7 @@ export function App() {
       ) : deals.length === 0 ? (
         <section className="card">
           <p>
-            Todavía no tenés acuerdos. Creá uno, o abrí el link de invitación que te hayan mandado.
+            {t("Todavía no tenés acuerdos. Creá uno, o abrí el link de invitación que te hayan mandado.", "You have no deals yet. Create one, or open an invitation link someone sent you.")}
           </p>
         </section>
       ) : (

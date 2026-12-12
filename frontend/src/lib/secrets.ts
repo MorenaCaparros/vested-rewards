@@ -3,6 +3,7 @@
 
 import english from "bip39/src/wordlists/english.json";
 import spanish from "bip39/src/wordlists/spanish.json";
+import { t } from "./i18n";
 
 const plain = (word: string) => word.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -17,15 +18,15 @@ export function secretIn(text: string): string | null {
     let run = 0;
     for (const word of words) {
       run = list.has(word) ? run + 1 : 0;
-      if (run >= PHRASE_RUN) return "Parece una frase de recuperación.";
+      if (run >= PHRASE_RUN) return t("Parece una frase de recuperación.", "This looks like a recovery phrase.");
     }
   }
   if (/\b(xprv|root_xsk|acct_xsk|addr_xsk|ed25519e?_sk)[0-9a-z]{20,}/i.test(text) ||
       /\b[0-9a-f]{64,}\b/i.test(text) || /\b[5KL][1-9A-HJ-NP-Za-km-z]{50,51}\b/.test(text)) {
-    return "Parece una clave privada.";
+    return t("Parece una clave privada.", "This looks like a private key.");
   }
   if (/(contrase[nñ]a|password|clave|pin|seed)\s*[:=]\s*\S+/i.test(text)) {
-    return "Parece una contraseña o clave.";
+    return t("Parece una contraseña o clave.", "This looks like a password or key.");
   }
   return null;
 }

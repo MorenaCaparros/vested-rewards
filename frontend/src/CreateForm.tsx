@@ -12,6 +12,7 @@ import { AddressInput } from "./AddressInput";
 import { TokenPicker } from "./TokenPicker";
 import { clearDraft, loadDraft, saveDraft } from "./lib/draft";
 import { friendly } from "./lib/friendly";
+import { t } from "./lib/i18n";
 import { Timeline } from "./Timeline";
 
 const MINUTE = 60_000;
@@ -27,15 +28,27 @@ type Props = {
   onDone: () => void;
 };
 
-const TEMPLATES: Record<Template, { name: string; pitch: string }> = {
+const templates = (): Record<Template, { name: string; pitch: string }> => ({
   campaign: {
-    name: "Recompensas por hitos",
-    pitch: "Se libera de a poco, y solo se puede cobrar cuando un verificador atestigua los hitos.",
+    name: t("Recompensas por hitos", "Milestone rewards"),
+    pitch: t(
+      "Se libera de a poco, y solo se puede cobrar cuando un verificador atestigua los hitos.",
+      "Released little by little, and only collectable once a verifier attests the milestones.",
+    ),
   },
   inheritance: {
-    name: "Herencia en cuotas",
-    pitch: "Se libera de a poco desde que bloqueás los fondos. Tu heredero solo cobra si dejás de dar señales de vida.",
+    name: t("Herencia en cuotas", "Inheritance in instalments"),
+    pitch: t(
+      "Se libera de a poco desde que bloqueás los fondos. Tu heredero solo cobra si dejás de dar señales de vida.",
+      "Released little by little from the moment you lock the funds. Your heir can only collect if you stop checking in.",
+    ),
   },
+});
+
+const UNIT_NAME: Record<Unit, () => string> = {
+  minutos: () => t("minutos", "minutes"),
+  horas: () => t("horas", "hours"),
+  días: () => t("días", "days"),
 };
 
 export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: Props) {
@@ -72,7 +85,10 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
     const next = [...milestones];
     [next[from], next[to]] = [next[to]!, next[from]!];
     setMilestones(next);
-    setMoved(`«${next[to]!.name.trim() || `Hito ${from + 1}`}» ahora es el hito ${to + 1} de ${next.length}.`);
+    {
+      const name = next[to]!.name.trim() || t(`Hito ${from + 1}`, `Milestone ${from + 1}`);
+      setMoved(t(`«${name}» ahora es el hito ${to + 1} de ${next.length}.`, `“${name}” is now milestone ${to + 1} of ${next.length}.`));
+    }
   };
 
   const submit = async (event: FormEvent) => {
@@ -85,49 +101,49 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
     let inProgress = "";
     try {
       const lovelace = BigInt(Math.round(Number(ada) * 1_000_000));
-      if (lovelace < 5_000_000n) throw new Error("El monto mínimo es 5 ADA.");
+      if (lovelace < 5_000_000n) throw new Error(t("El monto mínimo es 5 ADA.", "The minimum amount is 5 ADA."));
       const length = Number(duration) * UNITS[unit];
-      if (!(length > 0)) throw new Error("La duración tiene que ser mayor que cero.");
+      if (!(length > 0)) throw new Error(t("La duración tiene que ser mayor que cero.", "The duration must be greater than zero."));
       if (!campaign && Number(grace) >= Number(duration)) {
-        throw new Error("El plazo sin señales tiene que ser menor que la duración.");
+        throw new Error(t("El plazo sin señales tiene que ser menor que la duración.", "The no-check-in period must be shorter than the duration."));
       }
 
       const members = campaign ? verifiers.map(keyHashOf) : [];
-      if (new Set(members).size !== members.length) throw new Error("Hay un verificador repetido.");
+      if (new Set(members).size !== members.length) throw new Error(t("Hay un verificador repetido.", "A verifier is listed twice."));
       const needed = Math.min(Number(threshold), members.length);
       const named = milestones.map((m, i) => ({
-        name: m.name.trim() || `Hito ${i + 1}`,
+        name: m.name.trim() || t(`Hito ${i + 1}`, `Milestone ${i + 1}`),
         criteria: m.criteria.trim(),
       }));
 
       const locked = Object.entries(tokens).map(([unit, quantity]) => {
-        if (!/^[1-9][0-9]*$/.test(quantity)) throw new Error("Revisá las cantidades de los tokens.");
+        if (!/^[1-9][0-9]*$/.test(quantity)) throw new Error(t("Revisá las cantidades de los tokens.", "Check the token amounts."));
         return { policyId: unit.slice(0, 56), assetName: unit.slice(56), total: BigInt(quantity) };
       });
 
       const inTranches = campaign && tranches;
       if (inTranches) {
         if (named.length < 2 || named.length > MAX_TRANCHES) {
-          throw new Error(`Para pagar por tramos hacen falta de 2 a ${MAX_TRANCHES} hitos.`);
+          throw new Error(t(`Para pagar por tramos hacen falta de 2 a ${MAX_TRANCHES} hitos.`, `Paying in tranches needs 2 to ${MAX_TRANCHES} milestones.`));
         }
-        if (members.length > 1) throw new Error("El pago por tramos usa un solo verificador por ahora.");
-        if (locked.length > 0) throw new Error("El pago por tramos es solo en ADA por ahora.");
+        if (members.length > 1) throw new Error(t("El pago por tramos usa un solo verificador por ahora.", "Paying in tranches uses a single verifier for now."));
+        if (locked.length > 0) throw new Error(t("El pago por tramos es solo en ADA por ahora.", "Paying in tranches is ADA only for now."));
         if (lovelace / BigInt(named.length) < MIN_TRANCHE) {
-          throw new Error("Cada tramo tiene que ser de al menos 5 ADA.");
+          throw new Error(t("Cada tramo tiene que ser de al menos 5 ADA.", "Each tranche must be at least 5 ADA."));
         }
       }
 
       // The stake key travels in the wallet's own address.
       const stake = staking ? deserializeAddress(session.address).stakeCredentialHash : "";
       if (staking && !stake) {
-        throw new Error("Tu dirección no tiene clave de staking: destildá la opción para seguir.");
+        throw new Error(t("Tu dirección no tiene clave de staking: destildá la opción para seguir.", "Your address has no staking key: untick the option to continue."));
       }
 
       const seed = await session.rewards.selectSeed();
       const now = Date.now();
       const deal: Deal = {
         ...(campaign && { milestones: named }),
-        title: title.trim() || TEMPLATES[template].name,
+        title: title.trim() || templates()[template].name,
         template,
         ...(inTranches && { tranches: true }),
         params: {
@@ -152,7 +168,7 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
         },
       };
 
-      log("1 de 3 · Creando la condición (firmá en tu wallet)…");
+      log(t("1 de 3 · Creando la condición (firmá en tu wallet)…", "1 of 3 · Creating the condition (sign in your wallet)…"));
       const first = await send(
         session,
         await session.rewards.createCondition(
@@ -160,7 +176,7 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
           campaign ? { kind: "attested", count: 0 } : { kind: "heartbeat", lastCheckin: Date.now() },
         ),
       );
-      log(`Condición creada: ${explorerUrl(first)}`);
+      log(`${t("Condición creada", "Condition created")}: ${explorerUrl(first)}`);
       // Saved from here on, so nothing is lost if a later step fails.
       inProgress = dealId(deal);
       creating.add(inProgress);
@@ -169,8 +185,8 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
       onCreated(deal);
 
       const last = await registerAndLock(session, deal, log);
-      log(`Fondos bloqueados: ${explorerUrl(last)}`);
-      log("Listo. Compartí el link de invitación desde “Mis acuerdos”.");
+      log(`${t("Fondos bloqueados", "Funds locked")}: ${explorerUrl(last)}`);
+      log(t("Listo. Compartí el link de invitación desde “Mis acuerdos”.", "Done. Share the invitation link from “My deals”."));
       // Not awaited: without focus the browser can leave this pending forever.
       void navigator.clipboard
         ?.writeText(`${location.origin}${location.pathname}#d=${encodeDeal(deal)}`)
@@ -186,52 +202,52 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
   return (
     <form className={`card ${template}`} onSubmit={submit}>
       <div className="templates">
-        {(Object.keys(TEMPLATES) as Template[]).map((key) => (
+        {(["campaign", "inheritance"] as Template[]).map((key) => (
           <button
             type="button"
             key={key}
             className={template === key ? "template active" : "template"}
             onClick={() => setTemplate(key)}
           >
-            <strong>{TEMPLATES[key].name}</strong>
-            <span>{TEMPLATES[key].pitch}</span>
+            <strong>{templates()[key].name}</strong>
+            <span>{templates()[key].pitch}</span>
           </button>
         ))}
       </div>
 
       <label>
-        Nombre
+        {t("Nombre", "Name")}
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80}
-          placeholder={campaign ? "Beca de formación 2027" : "Para mi hija"} />
+          placeholder={campaign ? t("Beca de formación 2027", "Training grant 2027") : t("Para mi hija", "For my daughter")} />
       </label>
-      <AddressInput label={campaign ? "Dirección del participante" : "Dirección de tu heredero"}
+      <AddressInput label={campaign ? t("Dirección del participante", "Participant address") : t("Dirección de tu heredero", "Your heir's address")}
         value={claimant} onChange={setClaimant} />
       {campaign && (
         <fieldset>
-          <legend>Quién atestigua los hitos</legend>
+          <legend>{t("Quién atestigua los hitos", "Who attests the milestones")}</legend>
           {verifiers.map((value, i) => (
             <div key={i}>
-              <AddressInput label={verifiers.length > 1 ? `Verificador ${i + 1}` : "Dirección del verificador"}
+              <AddressInput label={verifiers.length > 1 ? t(`Verificador ${i + 1}`, `Verifier ${i + 1}`) : t("Dirección del verificador", "Verifier address")}
                 value={value} mine={session?.address}
                 onChange={(next) => setVerifiers(verifiers.map((v, j) => (j === i ? next : v)))} />
               {verifiers.length > 1 && (
                 <button type="button" className="link" onClick={() => setVerifiers(verifiers.filter((_, j) => j !== i))}>
-                  Quitar verificador {i + 1}
+                  {t(`Quitar verificador ${i + 1}`, `Remove verifier ${i + 1}`)}
                 </button>
               )}
             </div>
           ))}
           {verifiers.length < MAX_VERIFIERS && (
             <button type="button" className="link" onClick={() => setVerifiers([...verifiers, ""])}>
-              + Sumar otro verificador (opcional)
+              {t("+ Sumar otro verificador (opcional)", "+ Add another verifier (optional)")}
             </button>
           )}
           {verifiers.length > 1 && (
             <label>
-              Firmas necesarias para cada hito
+              {t("Firmas necesarias para cada hito", "Signatures needed for each milestone")}
               <select value={Math.min(Number(threshold), verifiers.length)} onChange={(e) => setThreshold(e.target.value)}>
                 {verifiers.map((_, i) => (
-                  <option key={i} value={i + 1}>{i + 1} de {verifiers.length}</option>
+                  <option key={i} value={i + 1}>{i + 1} {t("de", "of")} {verifiers.length}</option>
                 ))}
               </select>
             </label>
@@ -242,30 +258,29 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
       <label className="check">
         <input type="checkbox" checked={staking} onChange={(e) => setStaking(e.target.checked)} />
         <span>
-          Que mis ADA sigan haciendo staking mientras están bloqueados. Las recompensas son mías, si mi
-          wallet ya delega a un pool.
+          {t("Que mis ADA sigan haciendo staking mientras están bloqueados. Las recompensas son mías, si mi wallet ya delega a un pool.", "Keep my ADA staking while locked. The rewards are mine, if my wallet already delegates to a pool.")}
         </span>
       </label>
       <div className="row">
         <label>
-          Monto (ADA)
+          {t("Monto (ADA)", "Amount (ADA)")}
           <input type="number" min="5" step="1" value={ada} onChange={(e) => setAda(e.target.value)} required />
         </label>
         <label>
-          Se libera durante
+          {t("Se libera durante", "Released over")}
           <input type="number" min="1" value={duration} onChange={(e) => setDuration(e.target.value)} required />
         </label>
         <label>
-          Unidad
+          {t("Unidad", "Unit")}
           <select value={unit} onChange={(e) => setUnit(e.target.value as Unit)}>
             {Object.keys(UNITS).map((u) => (
-              <option key={u}>{u}</option>
+              <option key={u} value={u}>{UNIT_NAME[u as Unit]()}</option>
             ))}
           </select>
         </label>
       </div>
       <div className="chips">
-        {([["Demo rápida", "10", "minutos", "3"], ["1 semana", "7", "días", "2"], ["3 meses", "90", "días", "30"]] as const).map(
+        {([[t("Demo rápida", "Quick demo"), "10", "minutos", "3"], [t("1 semana", "1 week"), "7", "días", "2"], [t("3 meses", "3 months"), "90", "días", "30"]] as const).map(
           ([name, length, u, silence]) => (
             <button type="button" key={name} onClick={() => { setDuration(length); setUnit(u); setGrace(silence); }}>
               {name}
@@ -275,12 +290,11 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
       </div>
       {campaign ? (
         <fieldset>
-          <legend>Hitos a cumplir para poder cobrar</legend>
+          <legend>{t("Hitos a cumplir para poder cobrar", "Milestones to meet before collecting")}</legend>
           <label className="check">
             <input type="checkbox" checked={tranches} onChange={(e) => setTranches(e.target.checked)} />
             <span>
-              Pagar por tramos: cada hito libera su parte, sin esperar a los demás (de 2 a {MAX_TRANCHES} hitos,
-              2 ADA de depósito por cada uno).
+              {t(`Pagar por tramos: cada hito libera su parte, sin esperar a los demás (de 2 a ${MAX_TRANCHES} hitos, 2 ADA de depósito por cada uno).`, `Pay in tranches: each milestone releases its own share without waiting for the others (2 to ${MAX_TRANCHES} milestones, 2 ADA deposit each).`)}
             </span>
           </label>
           {milestones.map((m, i) => {
@@ -288,21 +302,21 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
               setMilestones(milestones.map((old, j) => (j === i ? { ...old, ...part } : old)));
             return (
               <div className="line" key={i}>
-                <input value={m.name} maxLength={60} placeholder={`Hito ${i + 1}: nombre`} aria-label={`Nombre del hito ${i + 1}`}
+                <input value={m.name} maxLength={60} placeholder={t(`Hito ${i + 1}: nombre`, `Milestone ${i + 1}: name`)} aria-label={t(`Nombre del hito ${i + 1}`, `Name of milestone ${i + 1}`)}
                   onChange={(e) => change({ name: e.target.value })} />
-                <input value={m.criteria} maxLength={240} placeholder="Qué hay que entregar" aria-label={`Criterio del hito ${i + 1}`}
+                <input value={m.criteria} maxLength={240} placeholder={t("Qué hay que entregar", "What must be delivered")} aria-label={t(`Criterio del hito ${i + 1}`, `Criteria of milestone ${i + 1}`)}
                   onChange={(e) => change({ criteria: e.target.value })} />
                 {milestones.length > 1 && (
-                  <button type="button" aria-label={`Subir el hito ${i + 1}`} disabled={i === 0}
+                  <button type="button" aria-label={t(`Subir el hito ${i + 1}`, `Move milestone ${i + 1} up`)} disabled={i === 0}
                     onClick={() => move(i, -1)}>↑</button>
                 )}
                 {milestones.length > 1 && (
-                  <button type="button" aria-label={`Bajar el hito ${i + 1}`} disabled={i === milestones.length - 1}
+                  <button type="button" aria-label={t(`Bajar el hito ${i + 1}`, `Move milestone ${i + 1} down`)} disabled={i === milestones.length - 1}
                     onClick={() => move(i, 1)}>↓</button>
                 )}
                 {milestones.length > 1 && (
-                  <button type="button" aria-label={`Quitar hito ${i + 1}`}
-                    onClick={() => setMilestones(milestones.filter((_, j) => j !== i))}>Quitar</button>
+                  <button type="button" aria-label={t(`Quitar hito ${i + 1}`, `Remove milestone ${i + 1}`)}
+                    onClick={() => setMilestones(milestones.filter((_, j) => j !== i))}>{t("Quitar", "Remove")}</button>
                 )}
               </div>
             );
@@ -310,28 +324,27 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
           <p className="muted" aria-live="polite">{moved}</p>
           {milestones.length < MAX_MILESTONES && (
             <button type="button" className="link" onClick={() => setMilestones([...milestones, { name: "", criteria: "" }])}>
-              + Agregar hito
+              {t("+ Agregar hito", "+ Add milestone")}
             </button>
           )}
         </fieldset>
       ) : (
         <label>
-          Se abre si no das señales durante ({unit})
+          {t("Se abre si no das señales durante", "Opens if you do not check in for")} ({UNIT_NAME[unit]()})
           <input type="number" min="1" value={grace} onChange={(e) => setGrace(e.target.value)} required />
         </label>
       )}
 
       {!campaign && (
         <p className="muted">
-          El calendario empieza ahora, no cuando faltes: si ya terminó, tu heredero cobra todo junto.
+          {t("El calendario empieza ahora, no cuando faltes: si ya terminó, tu heredero cobra todo junto.", "The schedule starts now, not when you are gone: if it has already ended, your heir collects everything at once.")}
         </p>
       )}
 
       <Timeline campaign={campaign} length={Number(duration) * UNITS[unit]} grace={Number(grace) * UNITS[unit]} />
 
       <p className="muted">
-        Lo que nadie cobre vuelve a vos pasado el doble de la duración. Tu wallet necesita colateral
-        configurado.
+        {t("Lo que nadie cobre vuelve a vos pasado el doble de la duración. Tu wallet necesita colateral configurado.", "What nobody collects comes back to you after twice the duration. Your wallet needs collateral set up.")}
       </p>
 
       {error && <p className="alert" role="alert">{error}</p>}
@@ -345,25 +358,25 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
 
       <div className="row">
         <button type="submit" className="primary" disabled={busy || !session}>
-          {busy ? "Procesando…" : session ? "Crear y bloquear" : "Conectá tu wallet primero"}
+          {busy ? t("Procesando…", "Processing…") : session ? t("Crear y bloquear", "Create and lock") : t("Conectá tu wallet primero", "Connect your wallet first")}
         </button>
         {!busy && progress.length > 0 && !error && (
-          <button type="button" onClick={onDone}>Ver mis acuerdos</button>
+          <button type="button" onClick={onDone}>{t("Ver mis acuerdos", "See my deals")}</button>
         )}
         <button type="button" className="link"
           onClick={() => {
             clearDraft();
             window.location.reload();
           }}>
-          Borrar lo escrito
+          {t("Borrar lo escrito", "Clear the form")}
         </button>
         {!session && (
           wallets.length > 0 ? (
             wallets.map((w) => (
-              <button type="button" key={w.id} onClick={() => onConnect(w.id)}>Conectar {w.name}</button>
+              <button type="button" key={w.id} onClick={() => onConnect(w.id)}>{t("Conectar", "Connect")} {w.name}</button>
             ))
           ) : (
-            <span className="muted">Instalá Eternl o Lace en preprod para poder crear.</span>
+            <span className="muted">{t("Instalá Eternl o Lace en preprod para poder crear.", "Install Eternl or Lace on preprod to create.")}</span>
           )
         )}
       </div>

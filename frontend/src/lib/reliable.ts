@@ -3,6 +3,8 @@
 // answer" must not look the same, so an empty list is only believed once the
 // provider has shown that it is answering.
 
+import { t } from "./i18n";
+
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** HTTP status of an error thrown by a Mesh provider, if it carries one. */
@@ -12,9 +14,11 @@ export function statusOf(error: unknown): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
-export const NO_ANSWER =
-  "El proveedor de datos no está respondiendo (puede ser por demasiados pedidos). " +
-  "Tus fondos no cambian: probá de nuevo en un minuto.";
+export const noAnswer = (): string =>
+  t(
+    "El proveedor de datos no está respondiendo (puede ser por demasiados pedidos). Tus fondos no cambian: probá de nuevo en un minuto.",
+    "The data provider is not answering (possibly too many requests). Your funds are not affected: try again in a minute.",
+  );
 
 /**
  * @param read  the query that may silently come back empty
@@ -35,7 +39,7 @@ export async function readOrFail<T>(
       // 404 is how a Blockfrost-style API says "this address holds nothing".
       if (statusOf(error) === 404) return [];
       const delay = delays[attempt];
-      if (delay === undefined) throw new Error(NO_ANSWER);
+      if (delay === undefined) throw new Error(noAnswer());
       await wait(delay);
     }
   }

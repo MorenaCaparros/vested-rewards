@@ -4,17 +4,22 @@ import { Celebration } from "./Celebration";
 import { Gate } from "./Gate";
 import { Milestones } from "./Milestones";
 import type { Template } from "./lib/deal";
+import { locale, t } from "./lib/i18n";
 import * as sim from "./lib/simulation";
 
 const ada = (lovelace: bigint) =>
-  `${(Number(lovelace) / 1_000_000).toLocaleString("es-AR", { maximumFractionDigits: 2 })} ADA`;
+  `${(Number(lovelace) / 1_000_000).toLocaleString(locale(), { maximumFractionDigits: 2 })} ADA`;
 
-const STORY: Record<Template, string> = {
-  campaign:
-    "Una beca de 1.000 ADA que se libera en 90 días. Para cobrar, el verificador tiene que atestiguar 3 hitos.",
-  inheritance:
-    "1.000 ADA para tu heredero, que se liberan en un año. Solo puede cobrar si pasás 90 días sin dar señales.",
-};
+const story = (template: Template) =>
+  template === "campaign"
+    ? t(
+        "Una beca de 1.000 ADA que se libera en 90 días. Para cobrar, el verificador tiene que atestiguar 3 hitos.",
+        "A 1,000 ADA grant released over 90 days. To collect, the verifier must attest 3 milestones.",
+      )
+    : t(
+        "1.000 ADA para tu heredero, que se liberan en un año. Solo puede cobrar si pasás 90 días sin dar señales.",
+        "1,000 ADA for your heir, released over a year. They can only collect if you go 90 days without checking in.",
+      );
 
 /** Both uses, with no wallet and no waiting. Nothing here touches a chain. */
 export function Demo() {
@@ -38,20 +43,20 @@ export function Demo() {
 
   return (
     <>
-      <p className="alert">Simulación: nada de esto toca la cadena ni mueve fondos.</p>
+      <p className="alert">{t("Simulación: nada de esto toca la cadena ni mueve fondos.", "Simulation: none of this touches the chain or moves funds.")}</p>
       <div className="templates">
-        {(["campaign", "inheritance"] as const).map((t) => (
-          <button key={t} className={s.template === t ? "template active" : "template"} onClick={() => restart(t)}>
-            <strong>{t === "campaign" ? "Recompensas por hitos" : "Herencia"}</strong>
+        {(["campaign", "inheritance"] as const).map((kind) => (
+          <button key={kind} className={s.template === kind ? "template active" : "template"} onClick={() => restart(kind)}>
+            <strong>{kind === "campaign" ? t("Recompensas por hitos", "Milestone rewards") : t("Herencia", "Inheritance")}</strong>
           </button>
         ))}
       </div>
 
       <article className={`card ${s.template}`}>
-        <p>{STORY[s.template]}</p>
+        <p>{story(s.template)}</p>
 
         <label>
-          Adelantar el tiempo: día {s.day}
+          {t("Adelantar el tiempo: día", "Fast-forward time: day")} {s.day}
           <input type="range" min="0" max={last} value={s.day}
             onChange={(e) => act(sim.advance(s, Number(e.target.value)))} />
         </label>
@@ -62,40 +67,40 @@ export function Demo() {
         <div className="state">
           <Gate open={gate.open} />
           <p className={gate.open ? "gate open" : "gate"}>
-            {gate.open ? "Portón abierto" : "Portón cerrado"} · {gate.reason}
-            {!gate.open && gate.opensAt !== undefined ? `. Se abre pasado el día ${gate.opensAt}.` : ""}
+            {gate.open ? t("Portón abierto", "Gate open") : t("Portón cerrado", "Gate closed")} · {gate.reason}
+            {!gate.open && gate.opensAt !== undefined ? t(`. Se abre pasado el día ${gate.opensAt}.`, `. Opens after day ${gate.opensAt}.`) : ""}
           </p>
         </div>
         {s.rule.kind === "milestones" && s.condition.kind === "attested" && (
           <Milestones done={s.condition.count} required={s.rule.required}
-            names={["Primer módulo", "Proyecto", "Presentación"]} />
+            names={[t("Primer módulo", "First module"), t("Proyecto", "Project"), t("Presentación", "Presentation")]} />
         )}
 
         <p className="muted">
-          Bloqueado: {ada(sim.locked(s))} · cobrado: {ada(s.claimed)}
-          {s.recovered > 0n && ` · devuelto a quien financió: ${ada(s.recovered)}`}
+          {t("Bloqueado", "Locked")}: {ada(sim.locked(s))} · {t("cobrado", "claimed")}: {ada(s.claimed)}
+          {s.recovered > 0n && ` · ${t("devuelto a quien financió", "returned to the funder")}: ${ada(s.recovered)}`}
         </p>
 
         <div className="row">
           <button className="primary" disabled={due === 0n}
             onClick={() => { setS(sim.claim(s)); setPaid({ id: paid.id + 1, amount: ada(due) }); }}>
-            Cobrar {ada(due)}
+            {t("Cobrar", "Claim")} {ada(due)}
           </button>
           {campaign ? (
             <button onClick={() => act(sim.attest(s))}
               disabled={s.condition.kind === "attested" && s.condition.count >= 3}>
-              Atestiguar un hito (verificador)
+              {t("Atestiguar un hito (verificador)", "Attest a milestone (verifier)")}
             </button>
           ) : (
-            <button onClick={() => act(sim.checkIn(s))}>Sigo acá (titular)</button>
+            <button onClick={() => act(sim.checkIn(s))}>{t("Sigo acá (titular)", "I am still here (owner)")}</button>
           )}
           {sim.canRecover(s) && (
-            <button onClick={() => act(sim.recover(s))}>Recuperar (quien financió)</button>
+            <button onClick={() => act(sim.recover(s))}>{t("Recuperar (quien financió)", "Recover (funder)")}</button>
           )}
-          <button className="link" onClick={() => restart(s.template)}>Empezar de nuevo</button>
+          <button className="link" onClick={() => restart(s.template)}>{t("Empezar de nuevo", "Start over")}</button>
         </div>
 
-        {paid.amount && <Celebration key={paid.id} amount={paid.amount} note="Cobro simulado." />}
+        {paid.amount && <Celebration key={paid.id} amount={paid.amount} note={t("Cobro simulado.", "Simulated claim.")} />}
       </article>
     </>
   );

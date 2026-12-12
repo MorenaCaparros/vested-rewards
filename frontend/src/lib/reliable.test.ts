@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { inTurn, NO_ANSWER, readOrFail } from "./reliable";
+import { inTurn, noAnswer, readOrFail } from "./reliable";
 
 const failure = (status: number) => async () => {
   throw JSON.stringify({ data: "", status });
@@ -12,7 +12,7 @@ describe("reading an address", () => {
   });
 
   it("does not take a rate limit for an empty address", async () => {
-    await expect(readOrFail(async () => [], failure(429), [0, 0])).rejects.toThrow(NO_ANSWER);
+    await expect(readOrFail(async () => [], failure(429), [0, 0])).rejects.toThrow(noAnswer());
   });
 
   it("believes empty when the provider says there is nothing", async () => {
