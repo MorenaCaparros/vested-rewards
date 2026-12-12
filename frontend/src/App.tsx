@@ -107,6 +107,10 @@ export function App() {
                 onClick={() => void onConnect(session.walletName, true)}>
                 {t("Reconectar", "Reconnect")}
               </button>
+              <button className="link" title={t("Olvidar la cuenta en esta página. Tu wallet no se toca.", "Forget the account on this page. Your wallet is not touched.")}
+                onClick={() => { setSession(null); setError(""); }}>
+                {t("Desconectar", "Disconnect")}
+              </button>
             </>
           ) : (
             provider && wallets.map((w) => (
@@ -199,7 +203,7 @@ export function App() {
       ) : deals.length === 0 ? (
         <section className="card">
           <p>
-            {t("Todavía no tenés acuerdos. Creá uno, o abrí el link de invitación que te hayan mandado.", "You have no deals yet. Create one, or open an invitation link someone sent you.")}
+            {t("Todavía no tenés acuerdos en este navegador. Creá uno, o abrí el link de invitación que te hayan mandado. Los acuerdos se guardan solo en el navegador donde los creaste.", "You have no deals in this browser yet. Create one, or open an invitation link someone sent you. Deals are kept only in the browser where you created them.")}
           </p>
         </section>
       ) : (
