@@ -57,11 +57,11 @@ export function Landing({ demoOnly, wallets, onConnect, onDemo }: Props) {
           {demoOnly ? (
             <p className="muted">
               {t(
-                "Esta es la demostración en línea: no toca la cadena. Para usarla en preprod con tu wallet, ",
-                "This is the online demo: it never touches the chain. To use it on preprod with your wallet, ",
+                "Esta es la demostración en línea: no toca la cadena. Para usarla en preprod con tu wallet, pegá tu clave arriba o ",
+                "This is the online demo: it never touches the chain. To use it on preprod with your wallet, paste your key above or ",
               )}
               <a href="https://github.com/MorenaCaparros/vested-rewards#run-the-app-preprod">
-                {t("corré el proyecto con tu propia clave", "run the project with your own provider key")}
+                {t("corré el proyecto", "run the project")}
               </a>
               .
             </p>
