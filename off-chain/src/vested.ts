@@ -222,6 +222,12 @@ export function matchVestingUtxos(utxos: UTxO[], datum: VestingDatum): UTxO[] {
   return utxos.filter(matches).sort((a, b) => over(a) - over(b) || fuller(a, b));
 }
 
+/** A flat payment to the service, added to the locking transaction. The contracts never see it. */
+export type ServiceFee = { address: string; lovelace: bigint };
+
+const feeOutput = (fee?: ServiceFee) =>
+  fee && fee.lovelace > 0n ? [output({ address: fee.address, value: { lovelace: fee.lovelace } })] : [];
+
 export type Tranche = { params: VestedParams; terms: VestingTerms };
 
 /**
@@ -434,13 +440,13 @@ export class VestedRewards {
     );
 
   /** 3. Lock the funds in the library vesting, with the gate as beneficiary. */
-  lock = async (params: VestedParams, terms: VestingTerms): Promise<BuiltTx> =>
-    this.builder.build(this.lockOutputs(params, terms), { payer: this.wallet });
+  lock = async (params: VestedParams, terms: VestingTerms, fee?: ServiceFee): Promise<BuiltTx> =>
+    this.builder.build([...this.lockOutputs(params, terms), ...feeOutput(fee)], { payer: this.wallet });
 
   /** Several locks in one transaction: either all of them happen or none. */
-  lockMany = async (list: Tranche[]): Promise<BuiltTx> =>
+  lockMany = async (list: Tranche[], fee?: ServiceFee): Promise<BuiltTx> =>
     this.builder.build(
-      list.flatMap(({ params, terms }) => this.lockOutputs(params, terms)),
+      [...list.flatMap(({ params, terms }) => this.lockOutputs(params, terms)), ...feeOutput(fee)],
       { payer: this.wallet },
     );
 

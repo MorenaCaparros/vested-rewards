@@ -5,6 +5,7 @@ import {
   creating, dealId, encodeDeal, MAX_MILESTONES, MAX_TRANCHES, MIN_TRANCHE, MAX_VERIFIERS, setPendingLock,
   type Deal, type Template,
 } from "./lib/deal";
+import { serviceFee } from "./lib/fee";
 import { registerAndLock } from "./lib/lock";
 import { deserializeAddress } from "@meshsdk/core";
 
@@ -199,6 +200,9 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
     }
   };
 
+  const amount = Number(ada);
+  const fee = Number.isFinite(amount) && amount > 0 ? serviceFee(BigInt(Math.round(amount * 1_000_000))) : undefined;
+
   return (
     <form className={`card ${template}`} onSubmit={submit}>
       <div className="templates">
@@ -342,6 +346,15 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
       )}
 
       <Timeline campaign={campaign} length={Number(duration) * UNITS[unit]} grace={Number(grace) * UNITS[unit]} />
+
+      {fee && (
+        <p className="muted" id="service-fee">
+          {t(
+            `Tarifa del servicio: ${Number(fee.lovelace) / 1_000_000} ADA (0,5 %, mínimo 2). Se paga una sola vez, en la misma firma que bloquea los fondos. Tus ADA siguen haciendo staking y esas recompensas son tuyas. Menos de 100 ADA no paga.`,
+            `Service fee: ${Number(fee.lovelace) / 1_000_000} ADA (0.5%, minimum 2). Paid once, in the same signature that locks the funds. Your ADA keeps staking and those rewards are yours. Under 100 ADA there is no fee.`,
+          )}
+        </p>
+      )}
 
       <p className="muted">
         {t("Lo que nadie cobre vuelve a vos pasado el doble de la duración. Tu wallet necesita colateral configurado.", "What nobody collects comes back to you after twice the duration. Your wallet needs collateral set up.")}

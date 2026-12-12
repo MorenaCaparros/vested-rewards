@@ -5,6 +5,7 @@ import { isAlreadyRegistered, tranchesOf } from "@offchain/vested";
 
 import { send, type Session } from "./chain";
 import { dealId, setPendingLock, type Deal } from "./deal";
+import { serviceFee } from "./fee";
 import { t } from "./i18n";
 
 export async function registerAndLock(session: Session, deal: Deal, log: (line: string) => void) {
@@ -20,11 +21,13 @@ export async function registerAndLock(session: Session, deal: Deal, log: (line: 
     if (!isAlreadyRegistered(error)) throw error;
   }
   log(t("3 de 3 · Bloqueando los fondos…", "3 of 3 · Locking the funds…"));
+  // The fee depends on the total locked, and is paid once.
+  const fee = serviceFee(deal.terms.lovelace);
   const hash = await send(
     session,
     split
-      ? await session.rewards.lockMany(split)
-      : await session.rewards.lock(deal.params, deal.terms),
+      ? await session.rewards.lockMany(split, fee)
+      : await session.rewards.lock(deal.params, deal.terms, fee),
     (submitted) => setPendingLock(id, submitted),
   );
   setPendingLock(id, null);
