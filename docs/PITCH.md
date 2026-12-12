@@ -32,17 +32,31 @@ Nobody holds the funds for the users, and the app has no server.
 - **One engine, two uses.** Milestones and a dead-man check-in are two rules for the same gate.
 - **Reuses the standard vesting as it is.** The library's contract is not forked.
 
-## Who would use it, and who pays
+## Who pays, and how
 
-| Customer | Use | Revenue (hypothesis) |
+The buyer is an organisation that already pays by milestone and loses money to unfinished work:
+grant programs, accelerators, DAOs. Three layers, from free to paid:
+
+1. **The contract is open and free.** Anyone can read and reuse it. That is why an organisation can trust it.
+2. **A service fee when a deal is created: 0.5 % of the amount locked, minimum 2 ada, free under
+   100 ada.** It is in the app today and shown before signing. It is one more output of the same
+   transaction that locks the funds, so there is no extra signature. The contract does not enforce it:
+   whoever uses the libraries directly does not pay, so the fee pays for the service, not the protocol.
+3. **A subscription for the panel (hypothesis, not built):** several campaigns, a downloadable report
+   of every approval and receipt for accounting, and reminders.
+
+Example, with assumptions and not data: a program that pays 200,000 ada a year in milestone campaigns
+pays 1,000 ada in fees. At an assumed 3 % yearly staking rate, that is about two months of what the
+locked ada keeps earning for the funder, who keeps all of it.
+
+| Customer | Use | Revenue |
 |---|---|---|
-| DAOs, accelerators, grant programs | Grants and bounties paid by milestone, with receipts | Setup fee per campaign, or a percentage distributed |
-| Teams and treasuries | Continuity: if whoever holds the keys goes silent, a backup collects | Yearly fee per active plan |
-| Training programs, scholarships | Pay as students advance | Subscription per program |
-| People who hold their own funds | Inheritance with check-ins | Yearly fee per active plan |
+| Grant programs, accelerators, DAOs | Grants and bounties paid by milestone, with receipts | Service fee (in the app), panel subscription (hypothesis) |
+| Teams and treasuries | Continuity: if whoever holds the keys goes silent, a backup collects | Yearly fee per plan (hypothesis) |
+| Training programs, scholarships | Pay as students advance | Subscription per program (hypothesis) |
 
-The first market is campaigns: the buyer is an organisation that already loses money to unfinished
-work. None of these prices has been tested with a customer yet.
+Inheritance with check-ins is a second use of the same gate. None of these prices has been tested with
+a customer yet.
 
 ## What works today
 

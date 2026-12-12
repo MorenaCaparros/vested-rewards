@@ -34,17 +34,31 @@ Nadie guarda los fondos por los usuarios, y la app no tiene servidor.
 - **Un motor, dos usos.** Los hitos y las señales de vida son dos reglas para el mismo portón.
 - **Usa el vesting estándar tal como está.** No se modifica el contrato de la librería.
 
-## Quién lo usaría y quién paga
+## Quién paga, y cómo
 
-| Cliente | Para qué | Ingreso (hipótesis) |
+Quien compra es una organización que ya paga por hitos y pierde plata en trabajo que no se termina:
+programas de grants, aceleradoras, DAOs. Tres capas, de gratis a pago:
+
+1. **El contrato es abierto y gratis.** Cualquiera lo puede leer y reutilizar. Por eso una organización puede confiar en él.
+2. **Una tarifa del servicio al crear el acuerdo: 0,5 % del monto bloqueado, mínimo 2 ADA, gratis
+   por debajo de 100 ADA.** Está en la app hoy y se muestra antes de firmar. Es una salida más de la
+   misma transacción que bloquea los fondos, así que no suma firmas. El contrato no la exige: quien
+   use las librerías directo no paga, así que la tarifa paga el servicio y no el protocolo.
+3. **Una suscripción por el panel (hipótesis, no construido):** varias campañas, informe descargable
+   de cada aprobación y recibo para contabilidad, y recordatorios.
+
+Ejemplo, con supuestos y no con datos: un programa que paga 200.000 ADA al año en campañas por hitos
+paga 1.000 ADA de tarifa. Con una tasa de staking supuesta del 3 % anual, eso equivale a unos dos meses
+de lo que los ADA bloqueados siguen ganando para quien financia, que se queda con todo.
+
+| Cliente | Para qué | Ingreso |
 |---|---|---|
-| DAOs, aceleradoras y programas de grants | Grants y bounties pagados por hito, con recibos | Costo de alta por campaña, o un porcentaje de lo distribuido |
-| Equipos y tesorerías | Continuidad: si quien tiene las claves desaparece, cobra un respaldo | Cuota anual por plan activo |
-| Programas de formación y becas | Pagar a medida que se avanza | Suscripción por programa |
-| Personas que guardan sus propios fondos | Herencia con check-ins | Cuota anual por plan activo |
+| Programas de grants, aceleradoras, DAOs | Grants y bounties pagados por hito, con recibos | Tarifa del servicio (en la app), suscripción por panel (hipótesis) |
+| Equipos y tesorerías | Continuidad: si quien tiene las claves desaparece, cobra un respaldo | Cuota anual por plan (hipótesis) |
+| Programas de formación y becas | Pagar a medida que se avanza | Suscripción por programa (hipótesis) |
 
-El primer mercado son las campañas: quien compra es una organización que hoy ya pierde plata en
-trabajo que no se termina. Ninguno de estos precios se probó todavía con un cliente.
+La herencia con check-ins es un segundo uso del mismo portón. Ninguno de estos precios se probó todavía
+con un cliente.
 
 ## Qué funciona hoy
 

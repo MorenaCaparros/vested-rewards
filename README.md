@@ -161,6 +161,14 @@ command, or its Docker distribution installed in `~/.yaci-devkit`. Without one, 
 end-to-end tests are **skipped**; set `CARDANO_INIT_REQUIRE_DEVNET=1` to make that
 an error.
 
+## Service fee
+
+When a deal of 100 ada or more is created, the app adds a fee of 0.5 % (minimum 2 ada) as one
+more output of the transaction that locks the funds, and shows it before signing. It goes to
+the address in `VITE_FEE_ADDRESS`; with no address set, nothing is charged. The contracts do not
+enforce it, so whoever uses the libraries directly does not pay: it pays for the service, not the
+protocol. Enforcing it in the gate would be a change of the contracts, left for a later version.
+
 ## Tests: what is ours
 
 | Layer | Ours | From the template |
