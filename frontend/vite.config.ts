@@ -7,8 +7,35 @@ import wasm from "vite-plugin-wasm";
 
 const offChain = fileURLToPath(new URL("../off-chain/src", import.meta.url));
 
+// GitHub Pages cannot send headers, so the policy goes in a meta tag, and only in the
+// built app: the dev server needs inline scripts and a websocket. The app talks to
+// Demeter and to nothing else; Mesh's WebAssembly needs 'wasm-unsafe-eval'.
+const policy = [
+  "default-src 'self'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "connect-src 'self' https://*.demeter.run",
+  "manifest-src 'self'",
+  "worker-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join("; ");
+
 export default defineConfig({
-  plugins: [react(), wasm(), nodePolyfills()],
+  plugins: [
+    react(),
+    wasm(),
+    nodePolyfills(),
+    {
+      name: "content-security-policy",
+      apply: "build",
+      transformIndexHtml: () => [
+        { tag: "meta", attrs: { "http-equiv": "Content-Security-Policy", content: policy }, injectTo: "head-prepend" },
+      ],
+    },
+  ],
   resolve: {
     // The transaction builders live in ../off-chain; use them from source.
     alias: { "@offchain": offChain },
