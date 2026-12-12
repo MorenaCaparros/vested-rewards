@@ -69,8 +69,8 @@ export function Landing({ demoOnly, wallets, onConnect, onDemo }: Props) {
             wallets.length === 0 && (
               <p className="muted">
                 {t(
-                  "Para usarlo con fondos de prueba, instalá Eternl o Lace en preprod y recargá.",
-                  "To use it with test funds, install Eternl or Lace on preprod and reload.",
+                  "Para usarlo con fondos de prueba, instalá Eternl (la wallet que probamos) en preprod y recargá.",
+                  "To use it with test funds, install Eternl (the wallet we tested) on preprod and reload.",
                 )}
               </p>
             )

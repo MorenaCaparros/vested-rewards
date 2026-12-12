@@ -33,7 +33,7 @@ One engine, two uses. The main product is **paying rewards and grants milestone 
 milestone**; the inheritance is a second use of the same gate, showing that it also
 supports a condition that is the *absence* of a signal.
 
-| | Rewards campaign | Inheritance in instalments |
+| | Rewards campaign | Inheritance with check-ins |
 |---|---|---|
 | Who claims | A participant | An heir |
 | Rule | Enough milestones attested | The owner has been silent longer than a grace period |

@@ -37,7 +37,7 @@ const templates = (): Record<Template, { name: string; pitch: string }> => ({
     ),
   },
   inheritance: {
-    name: t("Herencia en cuotas", "Inheritance in instalments"),
+    name: t("Herencia con señales de vida", "Inheritance with check-ins"),
     pitch: t(
       "Se libera de a poco desde que bloqueás los fondos. Tu heredero solo cobra si dejás de dar señales de vida.",
       "Released little by little from the moment you lock the funds. Your heir can only collect if you stop checking in.",
@@ -376,7 +376,7 @@ export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: P
               <button type="button" key={w.id} onClick={() => onConnect(w.id)}>{t("Conectar", "Connect")} {w.name}</button>
             ))
           ) : (
-            <span className="muted">{t("Instalá Eternl o Lace en preprod para poder crear.", "Install Eternl or Lace on preprod to create.")}</span>
+            <span className="muted">{t("Instalá Eternl en preprod para poder crear (es la wallet que probamos).", "Install Eternl on preprod to create (it is the wallet we tested).")}</span>
           )
         )}
       </div>
