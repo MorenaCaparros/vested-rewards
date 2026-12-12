@@ -1,6 +1,8 @@
 // Wallet and ledger errors, said so that a person knows what to do next.
 
 const KNOWN: [RegExp, string][] = [
+  [/account changed/i,
+    "Cambiaste de cuenta en la wallet con la app abierta. Tocá «Reconectar» arriba a la derecha y probá de nuevo."],
   [/declin|refused to sign|user ?reject|cancell?ed/i,
     "Cancelaste la firma en la wallet. No se envió nada: podés intentarlo de nuevo."],
   [/collateral/i,

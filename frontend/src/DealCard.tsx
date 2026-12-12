@@ -222,6 +222,7 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
 
   /** Start an attestation that others still have to sign. */
   const [receipt, setReceipt] = useState("");
+  const [sure, setSure] = useState(false);
 
   const requestSignatures = async () => {
     setError("");
@@ -388,18 +389,27 @@ export function DealCard({ deal, session, onRemove, onTodo }: Props) {
               </button>
             )}
             {roles.includes("authority") && chain.condition?.kind === "attested" && (
-              <input value={receipt} maxLength={200} onChange={(e) => setReceipt(e.target.value)}
+              <input value={receipt} maxLength={200} onChange={(e) => { setReceipt(e.target.value); setSure(false); }}
                 aria-label="Link o referencia de lo entregado"
                 placeholder="Link de lo entregado (queda público para siempre)" />
             )}
             {roles.includes("authority") && chain.condition?.kind === "attested" && (
               <button disabled={!!busy}
-                onClick={() =>
-                  committee && committee.threshold > 1
-                    ? void requestSignatures()
-                    : void update("Atestiguando…", { kind: "attested", count: attested + 1 })}>
-                Atestiguar: {nextMilestone?.name ?? "un hito"}
+                onClick={() => {
+                  // Without a link nothing public says what was delivered: ask once more.
+                  if (!receipt.trim() && !sure) return setSure(true);
+                  setSure(false);
+                  if (committee && committee.threshold > 1) void requestSignatures();
+                  else void update("Atestiguando…", { kind: "attested", count: attested + 1 });
+                }}>
+                {sure ? "Atestiguar sin constancia" : `Atestiguar: ${nextMilestone?.name ?? "un hito"}`}
               </button>
+            )}
+            {sure && (
+              <p className="alert" role="alert">
+                No pusiste el link de lo entregado, así que no va a quedar constancia pública de por qué se pagó.
+                Pegá el link, o tocá de nuevo para atestiguar igual.
+              </p>
             )}
             {roles.includes("authority") && chain.condition?.kind === "heartbeat" && (
               <button disabled={!!busy}

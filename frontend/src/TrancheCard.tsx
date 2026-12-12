@@ -43,6 +43,7 @@ export function TrancheCard({ deal, session, onRemove, onTodo }: Props) {
   const [error, setError] = useState("");
   const [readError, setReadError] = useState("");
   const [receipt, setReceipt] = useState("");
+  const [sure, setSure] = useState(false);
   const [copied, setCopied] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [celebrate, setCelebrate] = useState("");
@@ -139,7 +140,13 @@ export function TrancheCard({ deal, session, onRemove, onTodo }: Props) {
       send(session!, await session!.rewards.updateCondition(
         deal.params, chain!.conditionUtxo!, { kind: "attested", count: attested + 1 },
         { untilMs: Date.now() + 10 * 60_000 }, undefined, receipt)),
-    ).then((done) => done && setReceipt(""));
+    ).then((done) => {
+      if (done) setReceipt("");
+      setSure(false);
+    });
+
+  // Without a link nothing public says what was delivered: ask once more.
+  const attestOrAsk = () => (receipt.trim() || sure ? void attest() : setSure(true));
 
   return (
     <article className={`card ${deal.template}`}>
@@ -208,11 +215,19 @@ export function TrancheCard({ deal, session, onRemove, onTodo }: Props) {
           </ul>
           {roles.includes("authority") && chain.conditionUtxo && attested < split.length && (
             <div className="row">
-              <input value={receipt} maxLength={200} onChange={(e) => setReceipt(e.target.value)}
+              <input value={receipt} maxLength={200} onChange={(e) => { setReceipt(e.target.value); setSure(false); }}
                 aria-label="Link o referencia de lo entregado"
                 placeholder="Link de lo entregado (queda público para siempre)" />
-              <button disabled={!!busy} onClick={attest}>Atestiguar: {rows[attested]!.name}</button>
+              <button disabled={!!busy} onClick={attestOrAsk}>
+                {sure ? "Atestiguar sin constancia" : `Atestiguar: ${rows[attested]!.name}`}
+              </button>
             </div>
+          )}
+          {sure && (
+            <p className="alert" role="alert">
+              No pusiste el link de lo entregado, así que no va a quedar constancia pública de por qué se pagó este
+              tramo. Pegá el link, o tocá de nuevo para atestiguar igual.
+            </p>
           )}
           {canFinish && (
             <button disabled={!!busy}

@@ -74,11 +74,12 @@ export function App() {
     return () => window.removeEventListener("hashchange", open);
   }, []);
 
-  const onConnect = async (id: string) => {
+  const onConnect = async (id: string, stay = false) => {
     setError("");
     try {
       setSession(await connect(id, provider!));
-      setTab("deals");
+      // Connecting from the create form leaves the form where it was.
+      if (!stay) setTab("deals");
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -95,10 +96,16 @@ export function App() {
         <div className="row">
           <span className="pill">{NETWORK}</span>
           {session ? (
-            <button className="pill" title="Copiar mi dirección"
-              onClick={() => navigator.clipboard.writeText(session.address)}>
-              {session.walletName} · {session.address.slice(0, 14)}…{session.address.slice(-4)} <Icon name="copy" size={14} plain />
-            </button>
+            <>
+              <button className="pill" title="Copiar mi dirección"
+                onClick={() => navigator.clipboard.writeText(session.address)}>
+                {session.walletName} · {session.address.slice(0, 14)}…{session.address.slice(-4)} <Icon name="copy" size={14} plain />
+              </button>
+              <button className="link" title="Volver a leer la cuenta de la wallet, por ejemplo si la cambiaste"
+                onClick={() => void onConnect(session.walletName, true)}>
+                Reconectar
+              </button>
+            </>
           ) : (
             provider && wallets.map((w) => (
               <button key={w.id} className="primary" onClick={() => onConnect(w.id)}>
@@ -177,6 +184,8 @@ export function App() {
       ) : tab === "create" ? (
         <CreateForm
           session={session}
+          wallets={provider ? wallets : []}
+          onConnect={(id) => void onConnect(id, true)}
           onCreated={(deal) => setDeals(saveDeal(deal))}
           onDone={() => setTab("deals")}
         />

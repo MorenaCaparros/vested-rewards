@@ -48,6 +48,24 @@ An inheritance can also come with a sheet for the heir, with a note of what else
 there is and where. The note only goes into the downloaded file, and the app
 refuses what looks like a recovery phrase, a private key or a password.
 
+### Paying by tranche, staking while locked, and receipts
+
+- **Tranches.** A campaign with two to five milestones can pay each one its own
+  share, instead of waiting for all of them. There is **no extra validator**: one
+  gate per milestone reads the same condition, and the k-th gate opens when k
+  milestones are attested, over its own equal share. Creating takes three
+  signatures whatever the number of milestones, and each gate asks for a 2 ada
+  deposit. For now: one verifier, ada only. Covered by a devnet test
+  ([`tranches.integration.test.ts`](off-chain/src/tranches.integration.test.ts)) and
+  [run on preprod](#campaign-paid-in-3-tranches-with-staking-and-a-receipt).
+- **Staking while locked.** The funds can be locked at an address that carries the
+  funder's stake key; the library keeps the whole address on every claim. If that
+  wallet delegates to a pool, the rewards keep going to it. The app does not
+  delegate for anyone and takes no share. Covered by a devnet test.
+- **Receipts.** When a verifier attests a milestone they can leave a link to what
+  was delivered, as a CIP-20 message in the same transaction. It is public and
+  permanent, and explorers show it with the transaction.
+
 ## How it works
 
 1. **Condition.** A one-shot NFT is minted and sent to the `condition` script with
@@ -275,6 +293,34 @@ so, a single wallet account played every role.
 [`BITACORA.md`](BITACORA.md) is the work log (in Spanish), and [`AGENTS.md`](AGENTS.md)
 holds the guidance given to the AI coding assistant used during development.
 
+### Campaign paid in 3 tranches, with staking and a receipt
+
+30 ada split into three tranches of 10, one per milestone, locked at an address that
+carries the funder's stake key.
+
+| | |
+|---|---|
+| Condition NFT policy ID | `103b7f7c32718c779160a2b4d3b64f8fa74a74c469312c23e6e02dbb` |
+| Condition NFT asset name | `milestones` |
+| Condition script address | `addr_test1wzu3ycfsv3yqvae42lky8mp775y7snklzpntzufvyff0puget76r4` |
+| Gate reward address, tranche 1 (opens at 1 milestone) | `stake_test17r0w9y8fy73lc3l347ey9ey4uj87y29dwjr9w4d780j3thqvnuhxa` |
+| Gate reward address, tranche 2 (opens at 2) | `stake_test17z4n7pcllnptx77zcuqklm6sctgfq69gnyla5ettnsca3jq52a7uy` |
+| Gate reward address, tranche 3 (opens at 3) | `stake_test17zru75wwflnyp5fy00947q8d7fwhm3emlduvat2hta95drqj0z82m` |
+| Funds address (the funder's stake key, `addr_test1z…`) | `addr_test1zq3dukum8kmu960hemu584wg5mnxwxf3zsege9nkya4ghvfu3xfaglp9q4wrtrzxfhd8sw498089435hqz9sqg0pft6q2sutcx` |
+
+| Step | Transaction |
+|---|---|
+| Create condition | [`8e009a39…`](https://preprod.cardanoscan.io/transaction/8e009a398f75c02e75f8260eb23401e3ec7a17daa69e7ab3502ba0a2851a1296) |
+| Register the three gates, in one transaction | [`a64cc8c3…`](https://preprod.cardanoscan.io/transaction/a64cc8c3f176224972c255f5cbc40cd56ac80732e5f21ad9d8b0936cab849ad9) |
+| Lock the three tranches, in one transaction (three outputs of 10 ada) | [`edc5b1e4…`](https://preprod.cardanoscan.io/transaction/edc5b1e4a99ec736c20b4d326df83b8d6f054c506a1a191c31b7afd9b819464a) |
+| Verifier attests milestone 1 (only tranche 1 opens) | [`5b62fa40…`](https://preprod.cardanoscan.io/transaction/5b62fa40de82a03854e4720f57a804e3474e0c981c5ac96fc0bb9755ee30357c) |
+| Verifier attests milestone 2 | [`65839836…`](https://preprod.cardanoscan.io/transaction/65839836e4dbb38f337c84885495c49868f9857bb45a0b4d72ce3c6176015db8) |
+| Participant claims what tranche 1 has released, and nothing of the others | [`c02f2478…`](https://preprod.cardanoscan.io/transaction/c02f2478a5bf0bbbbffb150a1fa122ee9cd85da82b74addcd19ac8635523d6d9) |
+| Verifier attests milestone 3, with a receipt (CIP-20 message with the link, in metadata label 674) | [`ea734eb8…`](https://preprod.cardanoscan.io/transaction/ea734eb8010840ca8a74998f6d568b466b9165385937ae62ceef44dcb790955d) |
+
+The creation took three signatures, however many tranches there are. The claim was
+made from a separate participant account through an invitation link.
+
 ## What is new and what is not
 
 Written during the hackathon: the four validators and their tests, `vested.ts` and
@@ -296,4 +342,6 @@ Pre-existing, and not ours:
 - **Not audited.** Neither is contracts-library. Testnets only.
 - The authority is trusted: a verifier can attest a milestone that was not met.
 - There is no early forfeiture: unclaimed funds return only at the recovery time.
+- Tranches work with one verifier and ada only for now; a committee or tokens use the
+  single-gate form.
 - Check-in reminders are a calendar file the person adds themselves; the app sends nothing.

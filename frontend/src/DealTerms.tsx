@@ -68,7 +68,9 @@ export function DealTerms({ deal, keyHash }: { deal: Deal; keyHash?: string }) {
         <dt>Condición</dt>
         <dd>
           {rule.kind === "milestones"
-            ? `${rule.required} hito(s) atestiguado(s)`
+            ? deal.tranches
+              ? `Cada tramo se abre con su hito: el 1.º con 1 atestiguado, el último con ${rule.required}`
+              : `${rule.required} hito(s) atestiguado(s)`
             : `${durationText(rule.graceMs)} sin señales de vida`}
         </dd>
         <dt>Se libera</dt>

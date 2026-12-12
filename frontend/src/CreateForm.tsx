@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { explorerUrl, keyHashOf, send, type Session } from "./lib/chain";
 import {
@@ -10,6 +10,7 @@ import { deserializeAddress } from "@meshsdk/core";
 
 import { AddressInput } from "./AddressInput";
 import { TokenPicker } from "./TokenPicker";
+import { clearDraft, loadDraft, saveDraft } from "./lib/draft";
 import { friendly } from "./lib/friendly";
 import { Timeline } from "./Timeline";
 
@@ -19,6 +20,9 @@ type Unit = keyof typeof UNITS;
 
 type Props = {
   session: Session | null;
+  /** Wallets that can be connected from here when there is no session. */
+  wallets: { id: string; name: string }[];
+  onConnect: (id: string) => void;
   onCreated: (deal: Deal) => void;
   onDone: () => void;
 };
@@ -34,26 +38,42 @@ const TEMPLATES: Record<Template, { name: string; pitch: string }> = {
   },
 };
 
-export function CreateForm({ session, onCreated, onDone }: Props) {
-  const [template, setTemplate] = useState<Template>("campaign");
-  const [title, setTitle] = useState("");
-  const [claimant, setClaimant] = useState("");
+export function CreateForm({ session, wallets, onConnect, onCreated, onDone }: Props) {
+  const [saved] = useState(() => loadDraft());
+  const [template, setTemplate] = useState<Template>(saved?.template ?? "campaign");
+  const [title, setTitle] = useState(saved?.title ?? "");
+  const [claimant, setClaimant] = useState(saved?.claimant ?? "");
   // One verifier, or several of whom `threshold` have to sign.
-  const [verifiers, setVerifiers] = useState([""]);
-  const [threshold, setThreshold] = useState("2");
-  const [ada, setAda] = useState("100");
-  const [duration, setDuration] = useState("30");
+  const [verifiers, setVerifiers] = useState(saved?.verifiers ?? [""]);
+  const [threshold, setThreshold] = useState(saved?.threshold ?? "2");
+  const [ada, setAda] = useState(saved?.ada ?? "100");
+  const [duration, setDuration] = useState(saved?.duration ?? "30");
   const [tokens, setTokens] = useState<Record<string, string>>({});
-  const [staking, setStaking] = useState(true);
-  const [tranches, setTranches] = useState(false);
-  const [unit, setUnit] = useState<Unit>("minutos");
-  const [milestones, setMilestones] = useState([{ name: "", criteria: "" }]);
-  const [grace, setGrace] = useState("10");
+  const [staking, setStaking] = useState(saved?.staking ?? true);
+  const [tranches, setTranches] = useState(saved?.tranches ?? false);
+  const [moved, setMoved] = useState("");
+  const [unit, setUnit] = useState<Unit>(saved?.unit ?? "minutos");
+  const [milestones, setMilestones] = useState(saved?.milestones ?? [{ name: "", criteria: "" }]);
+  const [grace, setGrace] = useState(saved?.grace ?? "10");
   const [progress, setProgress] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const campaign = template === "campaign";
+
+  // Kept in this browser, so a reload or a wallet switch does not lose the form.
+  useEffect(() => {
+    saveDraft({ template, title, claimant, verifiers, threshold, ada, duration, unit, grace, milestones, staking, tranches });
+  }, [template, title, claimant, verifiers, threshold, ada, duration, unit, grace, milestones, staking, tranches]);
+
+  /** Swap a milestone with its neighbour and say where it went. */
+  const move = (from: number, by: -1 | 1) => {
+    const to = from + by;
+    const next = [...milestones];
+    [next[from], next[to]] = [next[to]!, next[from]!];
+    setMilestones(next);
+    setMoved(`«${next[to]!.name.trim() || `Hito ${from + 1}`}» ahora es el hito ${to + 1} de ${next.length}.`);
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -145,6 +165,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
       inProgress = dealId(deal);
       creating.add(inProgress);
       setPendingLock(inProgress, "");
+      clearDraft();
       onCreated(deal);
 
       const last = await registerAndLock(session, deal, log);
@@ -272,12 +293,21 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
                 <input value={m.criteria} maxLength={240} placeholder="Qué hay que entregar" aria-label={`Criterio del hito ${i + 1}`}
                   onChange={(e) => change({ criteria: e.target.value })} />
                 {milestones.length > 1 && (
+                  <button type="button" aria-label={`Subir el hito ${i + 1}`} disabled={i === 0}
+                    onClick={() => move(i, -1)}>↑</button>
+                )}
+                {milestones.length > 1 && (
+                  <button type="button" aria-label={`Bajar el hito ${i + 1}`} disabled={i === milestones.length - 1}
+                    onClick={() => move(i, 1)}>↓</button>
+                )}
+                {milestones.length > 1 && (
                   <button type="button" aria-label={`Quitar hito ${i + 1}`}
                     onClick={() => setMilestones(milestones.filter((_, j) => j !== i))}>Quitar</button>
                 )}
               </div>
             );
           })}
+          <p className="muted" aria-live="polite">{moved}</p>
           {milestones.length < MAX_MILESTONES && (
             <button type="button" className="link" onClick={() => setMilestones([...milestones, { name: "", criteria: "" }])}>
               + Agregar hito
@@ -319,6 +349,22 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
         </button>
         {!busy && progress.length > 0 && !error && (
           <button type="button" onClick={onDone}>Ver mis acuerdos</button>
+        )}
+        <button type="button" className="link"
+          onClick={() => {
+            clearDraft();
+            window.location.reload();
+          }}>
+          Borrar lo escrito
+        </button>
+        {!session && (
+          wallets.length > 0 ? (
+            wallets.map((w) => (
+              <button type="button" key={w.id} onClick={() => onConnect(w.id)}>Conectar {w.name}</button>
+            ))
+          ) : (
+            <span className="muted">Instalá Eternl o Lace en preprod para poder crear.</span>
+          )
         )}
       </div>
     </form>
