@@ -29,7 +29,9 @@ it should be. This project adds that second question: the vesting from
 with a **gate** script as its beneficiary, and the gate lets the claimant through
 only while a rule holds against on-chain state.
 
-One engine, two uses:
+One engine, two uses. The main product is **paying rewards and grants milestone by
+milestone**; the inheritance is a second use of the same gate, showing that it also
+supports a condition that is the *absence* of a signal.
 
 | | Rewards campaign | Inheritance in instalments |
 |---|---|---|
@@ -158,6 +160,53 @@ The devnet is [Yaci DevKit](https://devkit.yaci.xyz): either the `yaci-devkit` n
 command, or its Docker distribution installed in `~/.yaci-devkit`. Without one, the
 end-to-end tests are **skipped**; set `CARDANO_INIT_REQUIRE_DEVNET=1` to make that
 an error.
+
+## Tests: what is ours
+
+| Layer | Ours | From the template |
+|---|---|---|
+| Aiken checks | 51 (`condition` 16, `logic` 27, `committee` 8) | 7 (`giftcard`) |
+| Off-chain and devnet tests | everything about the gate, condition, tranches, staking, recovery, tokens and committee | the gift card test |
+| Frontend | all of it | none |
+
+Only the first column was written for this hackathon.
+
+## Threat model
+
+What the contracts refuse, and what they do not cover. The refusals are checked by
+a devnet test that sends each attempt to a live node.
+
+| Who | Cannot |
+|---|---|
+| Anyone but the claimant | Claim the funds |
+| Anyone but the verifier | Move the attested count |
+| The verifier | Take an attestation back (the count only goes up), or move the condition elsewhere |
+| The claimant | Claim before the rule holds, or take another tranche's funds |
+| The funder | Recover before the recovery time |
+
+Output of that test on a devnet (`just test` prints it). Who refuses matters: the
+contract scripts refuse the first and fourth rows; in the second and fifth the
+transaction cannot even be completed because the required signature is missing, which
+a node would also refuse; the sixth is checked by the contracts-library builder before
+sending.
+
+| Attempt | Who | Result | Refused by |
+|---|---|---|---|
+| Claim before any milestone is attested | the participant | refused | gate script |
+| Attest a milestone | a stranger | refused | missing signature |
+| Attest milestone 1 | the verifier | accepted | |
+| Take the attestation back (lower the count) | the verifier | refused | condition script |
+| Claim the participant's funds | a stranger | refused | missing signature |
+| Recover before the recovery time | the funder | refused | library builder |
+| Claim what is released | the participant | accepted | |
+
+What they do **not** cover:
+
+- **The verifier is trusted.** It can attest a milestone that was not met (even several
+  at once), or never attest. The text of the milestones is not on chain.
+- The inheritance starts to vest when it is locked, not when the owner goes silent,
+  and the owner cannot withdraw before the recovery time.
+- Not audited; contracts-library is not either. Testnets only.
 
 ## Security review
 
