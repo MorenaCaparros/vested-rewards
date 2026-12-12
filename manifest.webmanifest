@@ -1,8 +1,8 @@
 {
   "name": "Vested Rewards",
   "short_name": "Vested",
-  "description": "Plata que se libera con el tiempo, solo si se cumple una condición.",
-  "lang": "es",
+  "description": "Money that is released over time, only if a condition is met.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
