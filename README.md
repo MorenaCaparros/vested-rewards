@@ -113,8 +113,10 @@ stateDiagram-v2
 ## Try it online
 
 <https://morenacaparros.github.io/vested-rewards/> simulates both uses in the
-browser. It is built without a provider key and does not touch the chain; to use
-preprod, run the app as below.
+browser, in English or Spanish. It is built without a provider key and does not touch
+the chain. To use it on preprod without installing anything, paste your own
+[Demeter](https://demeter.run) key under **Use preprod with your own key**: it is kept
+only in your browser and used only to talk to Demeter. Or run the app as below.
 
 ## Run the app (preprod)
 
