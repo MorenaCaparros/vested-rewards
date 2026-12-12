@@ -2,6 +2,8 @@ import { Gate } from "./Gate";
 import { Icon } from "./Icon";
 import { useEffect, useState } from "react";
 
+import { KeyPanel } from "./KeyPanel";
+import { savedKey } from "./lib/userKey";
 import { t } from "./lib/i18n";
 
 type Props = {
@@ -51,6 +53,7 @@ export function Landing({ demoOnly, wallets, onConnect, onDemo }: Props) {
               </button>
             ))}
           </div>
+          {(demoOnly || savedKey() !== "") && <KeyPanel />}
           {demoOnly ? (
             <p className="muted">
               {t(

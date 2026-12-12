@@ -9,6 +9,7 @@ import { VestedRewards, type VestedProvider } from "@offchain/vested";
 
 import { cached } from "./cache";
 import { t } from "./i18n";
+import { savedKey } from "./userKey";
 
 export type NetworkName = "preprod" | "preview";
 
@@ -39,6 +40,11 @@ function configuredProvider(): VestedProvider | null {
   }
   if (projectId !== "") return new BlockfrostProvider(projectId);
   if (koios !== "") return koiosProvider(koios);
+  // A key pasted on the published page.
+  const pasted = savedKey();
+  if (pasted !== "") {
+    return new BlockfrostProvider(`https://${pasted}.cardano-${NETWORK}.blockfrost-m1.demeter.run/api/v0`);
+  }
   return null;
 }
 
