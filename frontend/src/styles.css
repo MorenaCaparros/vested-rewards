@@ -212,3 +212,7 @@ textarea { width: 100%; font: inherit; padding: 8px; border-radius: 10px; resize
 .token input[type=number] { width: 9rem; }
 .check { display: flex; gap: 8px; align-items: center; }
 .check input { width: auto; }
+
+.tranches { list-style: none; padding: 0; display: grid; gap: 10px; }
+.tranches li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tranches small { display: block; opacity: 0.75; }

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { CreateForm } from "./CreateForm";
 import { DealCard } from "./DealCard";
+import { TrancheCard } from "./TrancheCard";
 import { DealTerms } from "./DealTerms";
 import { Demo } from "./Demo";
 import { Icon, IconGradient } from "./Icon";
@@ -187,7 +188,8 @@ export function App() {
         </section>
       ) : (
         deals.map((deal) => (
-          <DealCard
+          <CardFor
+            tranches={deal.tranches}
             key={dealId(deal)}
             deal={deal}
             session={session}
@@ -199,4 +201,8 @@ export function App() {
       </div>
     </main>
   );
+}
+
+function CardFor({ tranches, ...props }: Parameters<typeof DealCard>[0] & { tranches?: boolean }) {
+  return tranches ? <TrancheCard {...props} /> : <DealCard {...props} />;
 }

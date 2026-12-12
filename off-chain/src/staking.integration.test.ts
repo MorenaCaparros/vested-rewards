@@ -14,8 +14,7 @@ import { waitUntil } from "./node.js";
 
     it("keeps the stake key on the remainder, and lets the funder recover it", async () => {
       const { owner, participant, params: plain } = await campaign(0);
-      const [reward] = await owner.wallet.getRewardAddresses();
-      const stake = deserializeAddress(reward!).stakeCredentialHash;
+      const stake = deserializeAddress(await owner.wallet.getChangeAddress()).stakeCredentialHash;
       expect(stake).toMatch(/^[0-9a-f]{56}$/);
       const params = { ...plain, stake };
       const { vestingAddress } = owner.rewards.getScripts(params);

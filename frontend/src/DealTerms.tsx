@@ -30,6 +30,15 @@ export function DealTerms({ deal, keyHash }: { deal: Deal; keyHash?: string }) {
             <small>El nombre de un token lo elige quien lo crea: compará el policy id.</small>
           )}
         </dd>
+        {deal.tranches && params.rule.kind === "milestones" && (
+          <>
+            <dt>Pago por tramos</dt>
+            <dd>
+              Cada hito libera una de {params.rule.required} partes iguales. No hace falta cumplirlos todos para
+              cobrar las primeras.
+            </dd>
+          </>
+        )}
         {params.stake && (
           <>
             <dt>Staking de lo bloqueado</dt>

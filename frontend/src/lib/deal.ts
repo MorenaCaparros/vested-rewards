@@ -17,6 +17,8 @@ export type Deal = {
    * accepting; the contract only counts them.
    */
   milestones?: { name: string; criteria: string }[];
+  /** Each milestone releases its own share instead of all of them opening everything. */
+  tranches?: boolean;
 };
 
 type Wire = {
@@ -31,6 +33,8 @@ type Wire = {
   r: number;
   q: [string, number, number, number];
   m?: [string, string][];
+  /** Paid in tranches: each milestone releases its own share. */
+  p?: 1;
   /** Stake key hash the locked funds are delegated with. */
   w?: string;
   /** Tokens locked with the ada: policy id, asset name, quantity. */
@@ -64,6 +68,7 @@ export function encodeDeal(deal: Deal): string {
     r: params.rule.kind === "milestones" ? params.rule.required : params.rule.graceMs,
     q: [terms.lovelace.toString(), terms.startTime, terms.endTime, terms.recoveryTime],
     ...(params.stake && { w: params.stake }),
+    ...(deal.tranches && { p: 1 as const }),
     ...(terms.tokens?.length && {
       x: terms.tokens.map((t) => [t.policyId, t.assetName, t.total.toString()] as [string, string, string]),
     }),
@@ -90,6 +95,16 @@ const count = (value: unknown): number => {
 };
 
 export const MAX_MILESTONES = 12;
+export const MAX_TRANCHES = 5;
+export const MIN_TRANCHE = 5_000_000n;
+
+/** What a claim can take now from a lock of `total` ada still holding `remaining`. */
+export function claimableAda(terms: VestingTerms, remaining: bigint, now: number, floor = 1_500_000n): bigint {
+  if (now >= terms.endTime) return remaining;
+  const unvested = terms.lovelace - vestedAt(terms, now);
+  const keep = unvested > floor ? unvested : floor;
+  return remaining > keep ? remaining - keep : 0n;
+}
 export const MAX_VERIFIERS = 5;
 export const MAX_TOKENS = 3;
 
@@ -149,9 +164,15 @@ export function decodeDeal(code: string): Deal {
   const tokens = tokensOf(wire);
   const milestones = milestonesOf(wire);
   const committee = committeeOf(wire);
+  // Tranches only make sense for the shape the app creates.
+  if (wire.p !== undefined && (wire.p !== 1 || wire.k !== "campaign" || wire.g !== undefined || wire.x !== undefined ||
+    count(wire.r) < 2 || wire.r > MAX_TRANCHES || BigInt(String(wire.q?.[0]).replace(/[^0-9]/g, "") || "0") / BigInt(wire.r) < MIN_TRANCHE)) {
+    throw damaged();
+  }
   return {
     ...(milestones && { milestones }),
     title: String(wire.t).slice(0, 80),
+    ...(wire.p === 1 && { tranches: true }),
     template: wire.k,
     params: {
       seed: { txHash: hex(wire.s?.[0], 64), outputIndex: count(wire.s?.[1]) },

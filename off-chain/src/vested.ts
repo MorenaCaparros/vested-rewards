@@ -222,6 +222,26 @@ export function matchVestingUtxos(utxos: UTxO[], datum: VestingDatum): UTxO[] {
   return utxos.filter(matches).sort((a, b) => over(a) - over(b) || fuller(a, b));
 }
 
+export type Tranche = { params: VestedParams; terms: VestingTerms };
+
+/**
+ * A campaign paid in tranches: one gate per milestone over the same condition,
+ * the k-th opening at k milestones, each holding an equal share of the ada. The
+ * last one takes what the division leaves over.
+ */
+export function tranchesOf(params: VestedParams, terms: VestingTerms): Tranche[] {
+  if (params.rule.kind !== "milestones" || params.rule.required < 2) {
+    throw new Error("Tranches need a campaign with at least two milestones.");
+  }
+  if (terms.tokens?.length) throw new Error("Tranches only split ada, not tokens.");
+  const n = params.rule.required;
+  const share = terms.lovelace / BigInt(n);
+  return Array.from({ length: n }, (_, i) => ({
+    params: { ...params, rule: { kind: "milestones" as const, required: i + 1 } },
+    terms: { ...terms, lovelace: i === n - 1 ? terms.lovelace - share * BigInt(n - 1) : share },
+  }));
+}
+
 /** Text cut into pieces of at most 64 bytes, as transaction metadata requires. */
 export function messageLines(text: string): string[] {
   const encoder = new TextEncoder();
@@ -395,42 +415,50 @@ export class VestedRewards {
    * 2. Register the gate's stake credential, so it can later be invoked as a
    * withdraw-0. The gate's `publish` handler approves it.
    */
-  registerGate = async (params: VestedParams): Promise<BuiltTx> => {
-    const s = this.getScripts(params);
-    return this.builder.build(
-      [
-        certificate.stakeRegistration({
+  registerGate = async (params: VestedParams): Promise<BuiltTx> => this.registerGates([params]);
+
+  /** Several gates in one transaction, as a campaign paid in tranches needs. */
+  registerGates = async (list: VestedParams[]): Promise<BuiltTx> =>
+    this.builder.build(
+      list.map((params) => {
+        const s = this.getScripts(params);
+        return certificate.stakeRegistration({
           stake: s.gateRewardAddress,
           witness: {
             plutus: { code: s.gateScript, version: LANGUAGE_VERSION },
             redeemer: { data: mConStr0([]) },
           },
-        }),
-      ],
+        });
+      }),
       { payer: this.wallet },
     );
-  };
 
   /** 3. Lock the funds in the library vesting, with the gate as beneficiary. */
-  lock = async (params: VestedParams, terms: VestingTerms): Promise<BuiltTx> => {
+  lock = async (params: VestedParams, terms: VestingTerms): Promise<BuiltTx> =>
+    this.builder.build(this.lockOutputs(params, terms), { payer: this.wallet });
+
+  /** Several locks in one transaction: either all of them happen or none. */
+  lockMany = async (list: Tranche[]): Promise<BuiltTx> =>
+    this.builder.build(
+      list.flatMap(({ params, terms }) => this.lockOutputs(params, terms)),
+      { payer: this.wallet },
+    );
+
+  private lockOutputs(params: VestedParams, terms: VestingTerms) {
     const s = this.getScripts(params);
     const datum = vestingDatumFor(params, s, terms);
     // Also checks the schedule and the bundle.
-    let parts = lockParts({ datum, networkId: this.networkId, minUtxoLovelace: minAdaFor(datum) });
-    if (params.stake) {
-      // Same value and datum, at the address that carries the stake key.
-      const value = datum.vesting.map((a) => ({
-        unit: a.policyId === "" ? "lovelace" : a.policyId + a.assetName,
-        quantity: a.total.toString(),
-      }));
-      parts = [
-        output({ address: s.vestingAddress, value, datum: { type: "inline", data: vestingDatumToData(datum) } }),
-      ];
-    }
-    return this.builder.build(parts, {
-      payer: this.wallet,
-    });
-  };
+    const parts = lockParts({ datum, networkId: this.networkId, minUtxoLovelace: minAdaFor(datum) });
+    if (!params.stake) return parts;
+    // Same value and datum, at the address that carries the stake key.
+    const value = datum.vesting.map((a) => ({
+      unit: a.policyId === "" ? "lovelace" : a.policyId + a.assetName,
+      quantity: a.total.toString(),
+    }));
+    return [
+      output({ address: s.vestingAddress, value, datum: { type: "inline", data: vestingDatumToData(datum) } }),
+    ];
+  }
 
   /**
    * 4. Update the condition (attest a milestone, or check in). The authority

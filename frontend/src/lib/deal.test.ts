@@ -1,3 +1,4 @@
+import { claimableAda } from "./deal";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -162,5 +163,15 @@ describe("tokens in a link", () => {
     refused([{ ...token, total: -1n }]);
     refused([token, token]);
     refused([1, 2, 3, 4].map((n) => ({ ...token, assetName: `0${n}` })));
+  });
+});
+
+describe("tranches", () => {
+  const terms = { lovelace: 10_000_000n, startTime: 0, endTime: 100, recoveryTime: 200 };
+
+  it("claims what is vested, keeping the output alive until the end", () => {
+    expect(claimableAda(terms, 10_000_000n, 50)).toBe(5_000_000n);
+    expect(claimableAda(terms, 10_000_000n, 99)).toBe(8_500_000n);
+    expect(claimableAda(terms, 1_500_000n, 100)).toBe(1_500_000n);
   });
 });

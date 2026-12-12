@@ -8,7 +8,7 @@ const explorer = `https://${NETWORK}.cardanoscan.io`;
  * The scripts are derived in the browser from the deal's own terms: a link with
  * other terms leads to other addresses.
  */
-export function OnChain({ scripts }: { scripts: VestedScripts }) {
+export function OnChain({ scripts, title = "Verificar en la cadena" }: { scripts: VestedScripts; title?: string }) {
   const rows: [string, string, string, string][] = [
     ["La condición", "Hitos o última señal de vida", scripts.conditionAddress, `${explorer}/address/${scripts.conditionAddress}`],
     ["El portón", "La regla que decide si se puede cobrar", scripts.gateRewardAddress, `${explorer}/stakekey/${scripts.gateRewardAddress}`],
@@ -17,7 +17,7 @@ export function OnChain({ scripts }: { scripts: VestedScripts }) {
   ];
   return (
     <details>
-      <summary>Verificar en la cadena</summary>
+      <summary>{title}</summary>
       <dl className="proof">
         {rows.map(([name, what, value, url]) => (
           <div key={name}>

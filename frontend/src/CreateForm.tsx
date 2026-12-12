@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 
 import { explorerUrl, keyHashOf, send, type Session } from "./lib/chain";
 import {
-  creating, dealId, encodeDeal, MAX_MILESTONES, MAX_VERIFIERS, setPendingLock,
+  creating, dealId, encodeDeal, MAX_MILESTONES, MAX_TRANCHES, MIN_TRANCHE, MAX_VERIFIERS, setPendingLock,
   type Deal, type Template,
 } from "./lib/deal";
 import { registerAndLock } from "./lib/lock";
@@ -45,6 +45,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
   const [duration, setDuration] = useState("30");
   const [tokens, setTokens] = useState<Record<string, string>>({});
   const [staking, setStaking] = useState(true);
+  const [tranches, setTranches] = useState(false);
   const [unit, setUnit] = useState<Unit>("minutos");
   const [milestones, setMilestones] = useState([{ name: "", criteria: "" }]);
   const [grace, setGrace] = useState("10");
@@ -84,8 +85,23 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
         return { policyId: unit.slice(0, 56), assetName: unit.slice(56), total: BigInt(quantity) };
       });
 
-      const [reward] = staking ? await session.wallet.getRewardAddresses() : [];
-      const stake = reward ? deserializeAddress(reward).stakeCredentialHash : "";
+      const inTranches = campaign && tranches;
+      if (inTranches) {
+        if (named.length < 2 || named.length > MAX_TRANCHES) {
+          throw new Error(`Para pagar por tramos hacen falta de 2 a ${MAX_TRANCHES} hitos.`);
+        }
+        if (members.length > 1) throw new Error("El pago por tramos usa un solo verificador por ahora.");
+        if (locked.length > 0) throw new Error("El pago por tramos es solo en ADA por ahora.");
+        if (lovelace / BigInt(named.length) < MIN_TRANCHE) {
+          throw new Error("Cada tramo tiene que ser de al menos 5 ADA.");
+        }
+      }
+
+      // The stake key travels in the wallet's own address.
+      const stake = staking ? deserializeAddress(session.address).stakeCredentialHash : "";
+      if (staking && !stake) {
+        throw new Error("Tu dirección no tiene clave de staking: destildá la opción para seguir.");
+      }
 
       const seed = await session.rewards.selectSeed();
       const now = Date.now();
@@ -93,6 +109,7 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
         ...(campaign && { milestones: named }),
         title: title.trim() || TEMPLATES[template].name,
         template,
+        ...(inTranches && { tranches: true }),
         params: {
           seed,
           nftName: campaign ? "milestones" : "checkin",
@@ -238,6 +255,13 @@ export function CreateForm({ session, onCreated, onDone }: Props) {
       {campaign ? (
         <fieldset>
           <legend>Hitos a cumplir para poder cobrar</legend>
+          <label className="check">
+            <input type="checkbox" checked={tranches} onChange={(e) => setTranches(e.target.checked)} />
+            <span>
+              Pagar por tramos: cada hito libera su parte, sin esperar a los demás (de 2 a {MAX_TRANCHES} hitos,
+              2 ADA de depósito por cada uno).
+            </span>
+          </label>
           {milestones.map((m, i) => {
             const change = (part: Partial<typeof m>) =>
               setMilestones(milestones.map((old, j) => (j === i ? { ...old, ...part } : old)));
