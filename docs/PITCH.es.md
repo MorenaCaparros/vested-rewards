@@ -65,7 +65,8 @@ con un cliente.
 - **En preprod, con una wallet real:** los dos usos de punta a punta (bloquear, atestiguar, cobrar, hacer
   check-in y recuperar); tres tramos en una campaña con dirección de staking y un recibo; varios
   verificadores que firman juntos; tokens y NFT bloqueados con el ADA; una cuenta aparte que cobra.
-- Tests de validadores, de transacciones y de la app, más pruebas de punta a punta en una devnet local y en CI de Linux.
+- La tarifa del servicio, verificada en preprod: 2 ADA llegaron a la dirección del proyecto en la misma transacción que bloqueó los fondos.
+- Tests de validadores, de transacciones y de la app, más pruebas de punta a punta en una devnet local y en CI de Linux, con un test que manda intentos de trampa (cobrar antes de tiempo, atestiguar sin ser el verificador, retirar una atestiguación) y comprueba que se rechazan.
 - App en inglés y español, instalable, con una demo que no necesita wallet.
 
 ## Límites, dichos de frente

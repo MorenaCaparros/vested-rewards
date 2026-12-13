@@ -63,7 +63,8 @@ a customer yet.
 - **On preprod, with a real wallet:** both uses end to end (lock, attest, claim, check in, recover); three
   tranches in one campaign with a staking address and a receipt; several verifiers signing together;
   tokens and NFTs locked with the ada; a separate claimant account.
-- Validator, transaction and app tests, plus end-to-end tests on a local devnet and in Linux CI.
+- The service fee, verified on preprod: 2 ada reached the project address in the same transaction that locked the funds.
+- Validator, transaction and app tests, plus end-to-end tests on a local devnet and in Linux CI, including a test that sends cheating attempts (claiming early, attesting without being the verifier, taking an attestation back) and checks they are refused.
 - App in English and Spanish, installable, with a demo that needs no wallet.
 
 ## Honest limits
