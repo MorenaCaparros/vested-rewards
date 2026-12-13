@@ -17,7 +17,7 @@ body {
     radial-gradient(700px 400px at 100% 0%, color-mix(in srgb, #ff5d8f 18%, transparent), transparent 70%),
     var(--bg) fixed;
 }
-main { max-width: 880px; margin: 0 auto; padding: 20px 16px 80px; }
+main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 80px; }
 h1, h2 { margin: 0; line-height: 1.15; letter-spacing: -.01em; }
 h2 { font-size: 1.25rem; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
