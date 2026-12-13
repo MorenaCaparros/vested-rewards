@@ -4,6 +4,9 @@ Funds on Cardano that unlock gradually, **and only if a condition holds**.
 
 Built for the Cardano DevX Hackathon (10–13 December 2026).
 
+**Demo video (2 minutes):** https://youtu.be/RiUSR1UDe9Y  
+**Try it, no wallet needed:** https://morenacaparros.github.io/vested-rewards/
+
 ## License
 
 Apache-2.0, see [`LICENSE`](LICENSE). The scaffold, contracts-library and the other tools listed in [What is new and what is not](#what-is-new-and-what-is-not) keep their own licences.
