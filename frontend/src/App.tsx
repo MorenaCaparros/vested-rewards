@@ -192,7 +192,7 @@ export function App() {
         </button>
       </nav>
 
-      <div id="contenido" tabIndex={-1}>
+      <div id="contenido" className={`tab-${tab}`} tabIndex={-1}>
       {tab === "home" ? (
         <Landing demoOnly={!provider} wallets={session || !provider ? [] : wallets} onConnect={onConnect} onDemo={() => setTab("demo")} />
       ) : tab === "demo" ? (

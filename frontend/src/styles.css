@@ -17,7 +17,7 @@ body {
     radial-gradient(700px 400px at 100% 0%, color-mix(in srgb, #ff5d8f 18%, transparent), transparent 70%),
     var(--bg) fixed;
 }
-main { max-width: 1120px; margin: 0 auto; padding: 20px 16px 80px; }
+main { max-width: 1680px; margin: 0 auto; padding: 20px clamp(16px, 4vw, 56px) 80px; }
 h1, h2 { margin: 0; line-height: 1.15; letter-spacing: -.01em; }
 h2 { font-size: 1.25rem; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -220,3 +220,9 @@ textarea { width: 100%; font: inherit; padding: 8px; border-radius: 10px; resize
 .legal h3 { margin: 18px 0 6px; font-size: 1rem; }
 .legal p, .legal li { line-height: 1.55; }
 .legal-links { display: flex; gap: 18px; justify-content: center; margin: 28px 0 8px; }
+
+/* Wide screens: deals sit side by side; the form stays readable. */
+.tab-deals { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 0 20px; align-items: start; }
+.tab-deals > .card:only-child { grid-column: 1 / -1; }
+.tab-create > .card, .tab-demo > .card { max-width: 1000px; margin-left: auto; margin-right: auto; }
+.legal { max-width: 900px; margin-left: auto; margin-right: auto; }
