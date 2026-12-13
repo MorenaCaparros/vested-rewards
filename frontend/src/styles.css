@@ -216,3 +216,7 @@ textarea { width: 100%; font: inherit; padding: 8px; border-radius: 10px; resize
 .tranches { list-style: none; padding: 0; display: grid; gap: 10px; }
 .tranches li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .tranches small { display: block; opacity: 0.75; }
+
+.legal h3 { margin: 18px 0 6px; font-size: 1rem; }
+.legal p, .legal li { line-height: 1.55; }
+.legal-links { display: flex; gap: 18px; justify-content: center; margin: 28px 0 8px; }

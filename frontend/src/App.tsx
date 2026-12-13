@@ -1,3 +1,4 @@
+import { Legal, type LegalKind } from "./Legal";
 import { BrowserWallet } from "@meshsdk/core";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -32,6 +33,7 @@ export function App() {
   const [deals, setDeals] = useState<Deal[]>(() => loadDeals());
   const [error, setError] = useState("");
   const [tab, setTab] = useState<"home" | "deals" | "create" | "demo">("home");
+  const [legal, setLegal] = useState<LegalKind | null>(null);
   // A link someone sent: shown in full, and saved only if accepted.
   const [invite, setInvite] = useState<Deal | null>(null);
   const [todos, setTodos] = useState<Record<string, string>>({});
@@ -128,6 +130,9 @@ export function App() {
 
       {error && <p className="alert" role="alert">{error}</p>}
 
+      {legal && <Legal kind={legal} onBack={() => setLegal(null)} />}
+      {!legal && (<>
+
       {provider === null && tab !== "demo" && tab !== "home" && (
         <section className="card">
           <h2>{t("Falta la clave del proveedor", "The provider key is missing")}</h2>
@@ -219,6 +224,11 @@ export function App() {
         ))
       )}
       </div>
+      </>)}
+      <footer className="legal-links">
+        <button className="link" onClick={() => setLegal("terms")}>{t("Términos de uso", "Terms of use")}</button>
+        <button className="link" onClick={() => setLegal("privacy")}>{t("Privacidad", "Privacy")}</button>
+      </footer>
     </main>
   );
 }

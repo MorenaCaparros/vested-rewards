@@ -161,6 +161,13 @@ command, or its Docker distribution installed in `~/.yaci-devkit`. Without one, 
 end-to-end tests are **skipped**; set `CARDANO_INIT_REQUIRE_DEVNET=1` to make that
 an error.
 
+## Terms and privacy
+
+The app has plain-language terms of use and a privacy policy, linked at the foot of every page
+(source: [`frontend/src/Legal.tsx`](frontend/src/Legal.tsx), in English and Spanish). In short: no
+accounts, no server, no cookies and no analytics; what the app remembers stays in your browser; the
+chain is public and permanent. They are a draft for a testnet prototype, not legal advice.
+
 ## Service fee
 
 When a deal of 100 ada or more is created, the app adds a fee of 0.5 % (minimum 2 ada) as one
