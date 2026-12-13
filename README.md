@@ -6,7 +6,7 @@ Built for the Cardano DevX Hackathon (10–13 December 2026).
 
 ## License
 
-Apache-2.0, see [`LICENSE`](LICENSE). The scaffold, contracts-library and the other tools listed below keep their own licences.
+Apache-2.0, see [`LICENSE`](LICENSE). The scaffold, contracts-library and the other tools listed in [What is new and what is not](#what-is-new-and-what-is-not) keep their own licences.
 
 ## Team
 
